@@ -1,0 +1,23 @@
+# Build outputs & caches
+node_modules/
+build/
+app/build/
+.gradle/
+dist/
+coverage/
+captures/
+
+# Local IDE & OS files
+.idea/
+*.iml
+local.properties
+.DS_Store
+*.log
+
+# Secrets & Android signing keystores (NEVER commit!)
+.env*
+!.env.example
+*.p12
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,442 @@
+package com.moodtrack.app.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
+import com.moodtrack.app.R
+import com.moodtrack.app.data.CustomMoodItem
+import com.moodtrack.app.data.CustomTagItem
+import com.moodtrack.app.data.MoodEntry
+import com.moodtrack.app.ui.components.resolveTagIcon
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
+import java.util.Locale
+import kotlin.math.abs
+
+private enum class HistoryGrouping {
+    ALL, DAY, WEEK
+}
+
+@Composable
+fun HistoryScreen(
+    entries: List<MoodEntry>,
+    moods: List<CustomMoodItem>,
+    places: List<CustomTagItem>,
+    peopleOptions: List<CustomTagItem>,
+    activities: List<CustomTagItem>,
+    onDeleteEntry: (MoodEntry) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var grouping by remember { mutableStateOf(HistoryGrouping.ALL) }
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) {
+        ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
+    }
+    val zone = remember { ZoneId.systemDefault() }
+
+    val cardDateFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", locale)
+    }
+    val dayGroupFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale)
+    }
+
+    val sortedEntries = remember(entries) {
+        entries.sortedByDescending {
+            runCatching { Instant.parse(it.date).toEpochMilli() }.getOrDefault(it.id)
+        }
+    }
+
+    val groupedEntries: Map<String, List<MoodEntry>> = remember(sortedEntries, grouping, locale) {
+        if (grouping == HistoryGrouping.ALL) {
+            emptyMap()
+        } else {
+            val result = linkedMapOf<String, MutableList<MoodEntry>>()
+            val wf = WeekFields.ISO
+            sortedEntries.forEach { entry ->
+                val zdt = runCatching { Instant.parse(entry.date).atZone(zone) }
+                    .getOrElse { Instant.ofEpochMilli(entry.id).atZone(zone) }
+                val key = if (grouping == HistoryGrouping.DAY) {
+                    zdt.format(dayGroupFormatter).replaceFirstChar { it.titlecase(locale) }
+                } else {
+                    val week = zdt.get(wf.weekOfWeekBasedYear())
+                    val year = zdt.get(wf.weekBasedYear())
+                    "W$week $year"
+                }
+                result.getOrPut(key) { mutableListOf() }.add(entry)
+            }
+            result
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.history_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = stringResource(R.string.entries_count, entries.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = grouping == HistoryGrouping.ALL,
+                onClick = { grouping = HistoryGrouping.ALL },
+                label = { Text(stringResource(R.string.hist_group_all), fontSize = 12.sp) }
+            )
+            FilterChip(
+                selected = grouping == HistoryGrouping.DAY,
+                onClick = { grouping = HistoryGrouping.DAY },
+                label = { Text(stringResource(R.string.hist_group_day), fontSize = 12.sp) }
+            )
+            FilterChip(
+                selected = grouping == HistoryGrouping.WEEK,
+                onClick = { grouping = HistoryGrouping.WEEK },
+                label = { Text(stringResource(R.string.hist_group_week), fontSize = 12.sp) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (entries.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Text(
+                    text = stringResource(R.string.no_data),
+                    modifier = Modifier.padding(24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else if (grouping == HistoryGrouping.ALL) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(sortedEntries, key = { it.id }) { entry ->
+                    HistoryEntryCard(
+                        entry = entry,
+                        moods = moods,
+                        places = places,
+                        peopleOptions = peopleOptions,
+                        activities = activities,
+                        dateFormatter = cardDateFormatter,
+                        zone = zone,
+                        onDelete = { onDeleteEntry(entry) }
+                    )
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groupedEntries.forEach { (groupKey, groupList) ->
+                    val groupAvg = String.format(Locale.US, "%.1f", groupList.map { it.score }.average())
+                    item(key = "header_$groupKey") {
+                        Column(modifier = Modifier.padding(top = 6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarToday,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = groupKey,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.avg_prefix, groupAvg),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        }
+                    }
+
+                    items(groupList, key = { "${groupKey}_${it.id}" }) { entry ->
+                        HistoryEntryCard(
+                            entry = entry,
+                            moods = moods,
+                            places = places,
+                            peopleOptions = peopleOptions,
+                            activities = activities,
+                            dateFormatter = cardDateFormatter,
+                            zone = zone,
+                            onDelete = { onDeleteEntry(entry) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HistoryEntryCard(
+    entry: MoodEntry,
+    moods: List<CustomMoodItem>,
+    places: List<CustomTagItem>,
+    peopleOptions: List<CustomTagItem>,
+    activities: List<CustomTagItem>,
+    dateFormatter: DateTimeFormatter,
+    zone: ZoneId,
+    onDelete: () -> Unit
+) {
+    val moodObj = moods.find { it.score == entry.score }
+    val emoji = moodObj?.emoji ?: "🙂"
+    val moodLabel = moodObj?.label ?: "Score: ${entry.score}"
+    val eventMillis = remember(entry.date, entry.id) {
+        runCatching { Instant.parse(entry.date).toEpochMilli() }.getOrDefault(entry.id)
+    }
+    val isCustomTime = remember(eventMillis, entry.id) {
+        abs(eventMillis - entry.id) > 60_000L
+    }
+    val formattedDate = runCatching {
+        Instant.ofEpochMilli(eventMillis).atZone(zone).format(dateFormatter)
+    }.getOrElse { entry.date }
+
+    val placeIcon = places.find { it.label == entry.place }?.icon?.let { resolveTagIcon(it) }
+    val peopleIcon = peopleOptions.find { it.label == entry.people }?.icon?.let { resolveTagIcon(it) }
+    val activityIcon = activities.find { it.label == entry.activity }?.icon?.let { resolveTagIcon(it) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.Top
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(text = emoji, fontSize = 24.sp)
+                        Text(
+                            text = "${entry.score}/10",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = moodLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isCustomTime) {
+                                    Icon(
+                                        imageVector = Icons.Default.History,
+                                        contentDescription = stringResource(R.string.past_event),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                                Text(
+                                    text = formattedDate,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (entry.place.isNotBlank()) {
+                            TagPill(
+                                text = entry.place,
+                                icon = placeIcon,
+                                bg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                fg = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        if (entry.people.isNotBlank()) {
+                            TagPill(
+                                text = entry.people,
+                                icon = peopleIcon,
+                                bg = Color(0xFF3B82F6).copy(alpha = 0.16f),
+                                fg = Color(0xFF2563EB)
+                            )
+                        }
+                        if (entry.activity.isNotBlank()) {
+                            TagPill(
+                                text = entry.activity,
+                                icon = activityIcon,
+                                bg = Color(0xFF10B981).copy(alpha = 0.16f),
+                                fg = Color(0xFF059669)
+                            )
+                        }
+                    }
+
+                    if (entry.note.isNotBlank()) {
+                        Text(
+                            text = "\"${entry.note}\"",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = stringResource(R.string.delete_entry),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagPill(
+    text: String,
+    icon: ImageVector?,
+    bg: Color,
+    fg: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = bg
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = fg,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}

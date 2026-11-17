@@ -1,0 +1,297 @@
+package com.moodtrack.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.moodtrack.app.MoodTrackApp
+import com.moodtrack.app.R
+import com.moodtrack.app.data.MoodEntry
+import com.moodtrack.app.data.MoodTrackDefaults
+import com.moodtrack.app.data.PreferencesManager
+import com.moodtrack.app.ui.screens.DashboardScreen
+import com.moodtrack.app.ui.screens.EntryScreen
+import com.moodtrack.app.ui.screens.HistoryScreen
+import com.moodtrack.app.ui.screens.SettingsScreen
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+enum class MoodTrackTab {
+    ENTRY, STATS, HISTORY, SETTINGS
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MoodTrackRootNavigation(
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
+    languageMode: String,
+    onLanguageModeChange: (String) -> Unit,
+    onResetPreferences: () -> Unit
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as MoodTrackApp
+    val dao = remember { app.database.moodDao() }
+    val prefs = remember { PreferencesManager(context) }
+    val entries by dao.getAllEntries().collectAsState(initial = emptyList())
+
+    val isFrench = when (languageMode) {
+        PreferencesManager.LANG_FR -> true
+        PreferencesManager.LANG_EN -> false
+        else -> Locale.getDefault().language.startsWith("fr")
+    }
+
+    val localizedEntries = remember(entries, isFrench) {
+        entries.map { MoodTrackDefaults.localizeEntry(it, isFrench) }
+    }
+
+    var moods by remember { mutableStateOf(prefs.getMoods(isFrench)) }
+    var places by remember { mutableStateOf(prefs.getPlaces(isFrench)) }
+    var people by remember { mutableStateOf(prefs.getPeople(isFrench)) }
+    var activities by remember { mutableStateOf(prefs.getActivities(isFrench)) }
+
+    LaunchedEffect(Unit) {
+        prefs.migrateActivitiesIfNeeded(isFrench)
+        activities = prefs.getActivities(isFrench)
+        dao.migrateLegacyChoresActivity(if (isFrench) "Tâches" else "Tasks")
+    }
+
+    LaunchedEffect(isFrench) {
+        moods = prefs.getMoods(isFrench)
+        places = prefs.getPlaces(isFrench)
+        people = prefs.getPeople(isFrench)
+        activities = prefs.getActivities(isFrench)
+    }
+
+    var selectedTab by remember { mutableStateOf(MoodTrackTab.ENTRY) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    val savedMsg = stringResource(R.string.toast_saved)
+    val importedMsg = stringResource(R.string.toast_imported)
+    val resetMsg = stringResource(R.string.toast_reset)
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.app_icon),
+                            contentDescription = stringResource(R.string.app_name),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.app_subtitle),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == MoodTrackTab.ENTRY,
+                    onClick = { selectedTab = MoodTrackTab.ENTRY },
+                    icon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_entry)) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == MoodTrackTab.STATS,
+                    onClick = { selectedTab = MoodTrackTab.STATS },
+                    icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_stats)) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == MoodTrackTab.HISTORY,
+                    onClick = { selectedTab = MoodTrackTab.HISTORY },
+                    icon = { Icon(Icons.Default.History, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_history)) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == MoodTrackTab.SETTINGS,
+                    onClick = { selectedTab = MoodTrackTab.SETTINGS },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_settings)) }
+                )
+            }
+        }
+    ) { innerPadding ->
+        when (selectedTab) {
+            MoodTrackTab.ENTRY -> EntryScreen(
+                moods = moods,
+                places = places,
+                peopleOptions = people,
+                activities = activities,
+                modifier = Modifier.padding(innerPadding),
+                onSaveEntry = { entry: MoodEntry ->
+                    coroutineScope.launch {
+                        dao.insertEntry(entry)
+                        selectedTab = MoodTrackTab.STATS
+                        snackbarHostState.showSnackbar(savedMsg)
+                    }
+                }
+            )
+            MoodTrackTab.STATS -> DashboardScreen(
+                entries = localizedEntries,
+                moods = moods,
+                modifier = Modifier.padding(innerPadding)
+            )
+            MoodTrackTab.HISTORY -> HistoryScreen(
+                entries = localizedEntries,
+                moods = moods,
+                places = places,
+                peopleOptions = people,
+                activities = activities,
+                onDeleteEntry = { entry ->
+                    coroutineScope.launch {
+                        dao.deleteEntry(entry)
+                    }
+                },
+                modifier = Modifier.padding(innerPadding)
+            )
+            MoodTrackTab.SETTINGS -> SettingsScreen(
+                entries = localizedEntries,
+                moods = moods,
+                places = places,
+                people = people,
+                activities = activities,
+                onUpdateMoods = { updated ->
+                    moods = updated
+                    prefs.saveMoods(updated)
+                },
+                onUpdatePlaces = { updated ->
+                    places = updated
+                    prefs.savePlaces(updated)
+                },
+                onUpdatePeople = { updated ->
+                    people = updated
+                    prefs.savePeople(updated)
+                },
+                onUpdateActivities = { updated ->
+                    activities = updated
+                    prefs.saveActivities(updated)
+                },
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
+                languageMode = languageMode,
+                onLanguageModeChange = onLanguageModeChange,
+                onImportBackup = { payload ->
+                    coroutineScope.launch {
+                        if (payload.entries.isNotEmpty()) {
+                            val normalizedEntries = payload.entries.map {
+                                MoodTrackDefaults.localizeEntry(it, isFrench)
+                            }
+                            dao.insertAll(normalizedEntries)
+                        }
+                        if (payload.moods.isNotEmpty()) {
+                            val normalizedMoods = MoodTrackDefaults.localizeMoods(payload.moods, isFrench)
+                            moods = normalizedMoods
+                            prefs.saveMoods(normalizedMoods)
+                        }
+                        if (payload.places.isNotEmpty()) {
+                            val normalizedPlaces = MoodTrackDefaults.localizeTags(
+                                payload.places,
+                                MoodTrackDefaults.TagCategory.PLACE,
+                                isFrench
+                            )
+                            places = normalizedPlaces
+                            prefs.savePlaces(normalizedPlaces)
+                        }
+                        if (payload.people.isNotEmpty()) {
+                            val normalizedPeople = MoodTrackDefaults.localizeTags(
+                                payload.people,
+                                MoodTrackDefaults.TagCategory.PEOPLE,
+                                isFrench
+                            )
+                            people = normalizedPeople
+                            prefs.savePeople(normalizedPeople)
+                        }
+                        if (payload.activities.isNotEmpty()) {
+                            val normalizedActivities = MoodTrackDefaults.localizeTags(
+                                payload.activities,
+                                MoodTrackDefaults.TagCategory.ACTIVITY,
+                                isFrench
+                            )
+                            activities = normalizedActivities
+                            prefs.saveActivities(normalizedActivities)
+                        }
+                        snackbarHostState.showSnackbar(importedMsg)
+                    }
+                },
+                onResetAll = {
+                    coroutineScope.launch {
+                        dao.clearAll()
+                        onResetPreferences()
+                        moods = prefs.getMoods(isFrench)
+                        places = prefs.getPlaces(isFrench)
+                        people = prefs.getPeople(isFrench)
+                        activities = prefs.getActivities(isFrench)
+                        snackbarHostState.showSnackbar(resetMsg)
+                    }
+                },
+                onShowMessage = { msg ->
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                },
+                modifier = Modifier.padding(innerPadding)
+            )
+        }
+    }
+}

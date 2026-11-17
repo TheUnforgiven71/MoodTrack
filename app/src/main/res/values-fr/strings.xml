@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoodTrack</string>
+    <string name="app_subtitle">Suivi d\'humeur &amp; analyses avancées</string>
+    <string name="section_mood">Votre humeur aujourd\'hui</string>
+    <string name="section_place">Où êtes-vous ?</string>
+    <string name="section_people">Avec qui êtes-vous ?</string>
+    <string name="section_activity">Que faites-vous ?</string>
+    <string name="section_datetime">Date &amp; Heure</string>
+    <string name="now">Maintenant</string>
+    <string name="past_event">Événement passé</string>
+    <string name="custom_date_label">Sélectionner une date et heure passée :</string>
+    <string name="pick_date">Choisir la date</string>
+    <string name="pick_time">Choisir l\'heure</string>
+    <string name="section_note">Note perso (optionnel)</string>
+    <string name="note_placeholder">Écrivez une courte note sur ce moment…</string>
+    <string name="btn_save">Enregistrer mon humeur</string>
+
+    <string name="filter_period">Filtrer la période</string>
+    <string name="opt_today">Aujourd\'hui</string>
+    <string name="opt_all_time">Toutes les données</string>
+    <string name="opt_this_week">Cette semaine</string>
+    <string name="opt_this_month">Ce mois-ci</string>
+    <string name="opt_last_30">30 derniers jours</string>
+    <string name="opt_custom_range">Plage personnalisée…</string>
+    <string name="from">Du :</string>
+    <string name="to">Au :</string>
+
+    <string name="chart_evolution">Évolution</string>
+    <string name="score_over_10">Score sur 10</string>
+    <string name="evo_latest">Récents</string>
+    <string name="by_day">Par jour</string>
+    <string name="by_week">Par semaine</string>
+    <string name="latest_recorded">Dernier : %1$s</string>
+    <string name="metric_average">Moyenne</string>
+    <string name="overall_level">Niveau global sur 10</string>
+    <string name="metric_top_place">Lieu Favori</string>
+    <string name="most_frequent">Le plus fréquent</string>
+    <string name="streak_title">Régularité &amp; Série</string>
+    <string name="days_in_a_row">jour(s) d\'affilée</string>
+    <string name="record_label">Record : %1$d</string>
+    <string name="chart_distribution">Répartition des humeurs</string>
+    <string name="dist_top">Top (8-10)</string>
+    <string name="dist_pos">Positif (6-7)</string>
+    <string name="dist_neu">Neutre (4-5)</string>
+    <string name="dist_diff">Difficile (1-3)</string>
+    <string name="weekday_analysis">Humeur par Jour de la Semaine</string>
+    <string name="weekday_mon">Lundi</string>
+    <string name="weekday_tue">Mardi</string>
+    <string name="weekday_wed">Mercredi</string>
+    <string name="weekday_thu">Jeudi</string>
+    <string name="weekday_fri">Vendredi</string>
+    <string name="weekday_sat">Samedi</string>
+    <string name="weekday_sun">Dimanche</string>
+    <string name="correlations_title">Corrélations &amp; Insights</string>
+    <string name="avg_by_activity">Humeur moyenne par Activité</string>
+    <string name="avg_by_place">Humeur moyenne par Lieu</string>
+    <string name="avg_by_people">Humeur moyenne par Entourage</string>
+    <string name="no_data">Pas de données</string>
+
+    <string name="history_title">Historique</string>
+    <string name="entries_count">%1$d entrée(s)</string>
+    <string name="hist_group_all">Tout</string>
+    <string name="hist_group_day">Jour</string>
+    <string name="hist_group_week">Semaine</string>
+    <string name="avg_prefix">Moy: %1$s/10</string>
+    <string name="delete_entry">Supprimer l\'entrée</string>
+
+    <string name="language_label">Langue</string>
+    <string name="lang_system">Auto (Android)</string>
+    <string name="lang_fr">FR 🇫🇷</string>
+    <string name="lang_en">EN 🇬🇧</string>
+    <string name="theme_label">Thème</string>
+    <string name="theme_system">Auto (Android)</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+
+    <string name="reminders_title">Rappels &amp; Notifications</string>
+    <string name="reminders_subtitle">Programmez des alarmes pour faire votre bilan</string>
+    <string name="enable">Activer</string>
+    <string name="active_reminders">Horaires actifs</string>
+    <string name="add_reminder">Ajouter</string>
+    <string name="select_time_title">Choisir l\'heure du rappel</string>
+    <string name="btn_ok">Valider</string>
+    <string name="test_notification">Tester la notification</string>
+    <string name="exact_alarm_notice">Autorisez les alarmes exactes dans Android pour recevoir vos rappels même application fermée.</string>
+    <string name="allow_exact_alarm">Autoriser</string>
+
+    <string name="custom_choices">Personnaliser les choix</string>
+    <string name="custom_moods">Humeurs &amp; Niveaux</string>
+    <string name="custom_places">Lieux</string>
+    <string name="custom_people">Accompagnants</string>
+    <string name="custom_activities">Activités &amp; Tâches</string>
+    <string name="hint_mood_name">Nom</string>
+    <string name="hint_place">Nouveau lieu</string>
+    <string name="hint_people">Accompagnant</string>
+    <string name="hint_activity">Nouvelle activité</string>
+
+    <string name="data_management">Gestion des données</string>
+    <string name="data_subtitle">Exportez vos entrées ou restaurez une sauvegarde</string>
+    <string name="export_json">Sauvegarde complète (réglages et historique, JSON)</string>
+    <string name="export_csv">Sauvegarde historique seul (CSV)</string>
+    <string name="import_label">Restaurer une sauvegarde (JSON ou CSV)</string>
+    <string name="btn_reset_app">Réinitialiser l\'application</string>
+    <string name="reset_modal_title">Réinitialiser l\'application ?</string>
+    <string name="reset_modal_body">Toutes vos entrées sauvegardées ainsi que vos choix personnalisés seront remis à zéro.</string>
+    <string name="btn_cancel">Annuler</string>
+    <string name="btn_confirm_reset">Réinitialiser</string>
+
+    <string name="credits_title">Crédits</string>
+    <string name="app_version">v%1$s</string>
+    <string name="credits_author">Vibecoded using Gemini - TheUnforgiven71</string>
+    <string name="github_link">Voir le projet GitHub</string>
+
+    <string name="tab_entry">Saisie</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_history">Historique</string>
+    <string name="tab_settings">Réglages</string>
+
+    <string name="toast_saved">Humeur enregistrée avec succès !</string>
+    <string name="toast_imported">Sauvegarde restaurée avec succès !</string>
+    <string name="toast_import_error">Fichier de sauvegarde invalide ou illisible</string>
+    <string name="toast_exported">Sauvegarde exportée avec succès !</string>
+    <string name="toast_reset">Application réinitialisée</string>
+    <string name="toast_reminder_added">Rappel programmé</string>
+
+    <string name="notification_channel_name">Rappels d\'humeur quotidiens</string>
+    <string name="notification_title">Bilan d\'humeur quotidien</string>
+    <string name="notification_body">C\'est l\'heure de votre bilan ! Comment vous sentez-vous ?</string>
+</resources>

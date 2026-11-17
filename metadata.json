@@ -1,0 +1,6 @@
+{
+  "name": "MoodTrack Native Android (Kotlin & Jetpack Compose)",
+  "description": "Native Android Kotlin conversion for MoodTrack v1.0.5 with persistent APK update signing, localized background notifications, localized backup/restore, and interactive device simulator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
