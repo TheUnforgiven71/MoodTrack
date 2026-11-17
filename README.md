@@ -1,4 +1,4 @@
-# MoodTrack (Android)
+# MoodTrack (Android, vibecoded using Gemini)
 
 [English](#-english) | [Français](#-français)
 
@@ -78,25 +78,3 @@
 
 - **Aucune permission réseau** : L'application ne demande pas la permission `INTERNET`. Aucune donnée ne quitte votre téléphone.
 - **Version Android minimale** : Android 8.0 Oreo (API 26) — Cible Android 15 (API 35).
-
----
-
-## 🛠️ Building & GitHub Actions / Compilation & Secrets GitHub
-
-### Local Build / Compilation locale
-Anyone can build a Debug APK locally without private signing keys:
-```bash
-./gradlew assembleDebug
-```
-
-### Signed Release Builds via GitHub Repository Secrets
-To build officially signed Release APKs on GitHub Actions, configure these **4 Repository Secrets** (**Settings → Secrets and variables → Actions → Repository secrets**):
-
-| Secret Name | Description |
-| :--- | :--- |
-| `ANDROID_KEYSTORE_BASE64` | Base64-encoded PKCS12 `.p12` signing keystore |
-| `KEYSTORE_PASSWORD` | Keystore password |
-| `KEY_ALIAS` | Signing key alias |
-| `KEY_PASSWORD` | Signing key password |
-
-Push a version tag (e.g. `git tag v1.0.5 && git push origin v1.0.5`) or trigger **Publish GitHub Release** manually from the **Actions** tab to compile and attach signed APKs to a GitHub Release.
