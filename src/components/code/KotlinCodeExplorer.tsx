@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ANDROID_PROJECT_FILES, AndroidFile } from '../../data/androidProjectFiles';
+import { ANDROID_PROJECT_FILES } from '../../data/androidProjectFiles';
+import { INITIAL_APP_CONFIG } from '../../data/initialData';
 import { Copy, Check, Download, FileCode, Folder, FolderOpen, Code2, Sparkles, ShieldCheck } from 'lucide-react';
 import { generateAndroidProjectZip, downloadBlob } from '../../utils/zipExporter';
 
@@ -31,7 +32,7 @@ export const KotlinCodeExplorer: React.FC<KotlinCodeExplorerProps> = ({ initialF
     setIsExporting(true);
     try {
       const blob = await generateAndroidProjectZip();
-      downloadBlob(blob, 'MoodTrack-v1.0.5-Kotlin-Android.zip');
+      downloadBlob(blob, `MoodTrack-v${INITIAL_APP_CONFIG.versionName}-Kotlin-Android.zip`);
     } finally {
       setIsExporting(false);
     }
@@ -66,7 +67,7 @@ export const KotlinCodeExplorer: React.FC<KotlinCodeExplorerProps> = ({ initialF
               <span>·</span>
               <span>Jetpack Compose</span>
               <span>·</span>
-              <span className="text-amber-400">Version 1.0.5</span>
+              <span className="text-amber-400">Version {INITIAL_APP_CONFIG.versionName}</span>
             </div>
           </div>
         </div>
@@ -136,7 +137,7 @@ export const KotlinCodeExplorer: React.FC<KotlinCodeExplorerProps> = ({ initialF
                           <span className="truncate">{file.name}</span>
                           {file.path.includes('SettingsScreen') && (
                             <span className="text-[9px] px-1 py-0.2 bg-indigo-500/30 text-indigo-300 rounded">
-                              v1.0.5
+                              v{INITIAL_APP_CONFIG.versionName}
                             </span>
                           )}
                         </button>
@@ -169,7 +170,7 @@ export const KotlinCodeExplorer: React.FC<KotlinCodeExplorerProps> = ({ initialF
             <div className="px-4 py-2 bg-indigo-950/40 border-b border-indigo-900/50 flex items-center gap-2 text-xs text-indigo-300">
               <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
               <span>
-                <strong>Dynamic Versioning In Action:</strong> Notice how <code className="bg-indigo-900/60 px-1 py-0.5 rounded text-[11px] font-mono">BuildConfig.VERSION_NAME</code> is bound to the UI text element, dynamically mirroring Gradle version 1.0.5!
+                <strong>Dynamic Versioning In Action:</strong> Notice how <code className="bg-indigo-900/60 px-1 py-0.5 rounded text-[11px] font-mono">BuildConfig.VERSION_NAME</code> is bound to the UI text element, dynamically mirroring Gradle version {INITIAL_APP_CONFIG.versionName}!
               </span>
             </div>
           )}

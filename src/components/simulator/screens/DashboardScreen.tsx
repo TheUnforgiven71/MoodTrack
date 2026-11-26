@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Language, HtmlMoodEntry, MoodOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Filter, Smile, MapPin, Flame, Brain, Calendar } from 'lucide-react';
+import { Filter, Smile, MapPin, Flame, Brain, Calendar, Radar, BarChart3, Sparkles } from 'lucide-react';
+import { DailyActivityHeatmap } from '../charts/DailyActivityHeatmap';
+import { MoodCalendarView } from '../charts/MoodCalendarView';
+import { MoodSpiderChart } from '../charts/MoodSpiderChart';
+import { generate7DayMoodSummary } from '../../../utils/moodSummary';
 
 interface DashboardScreenProps {
   lang: Language;
@@ -9,135 +13,184 @@ interface DashboardScreenProps {
   moods: MoodOption[];
 }
 
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dateKeyToUtcDayNumber(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries, moods }) => {
   const t = I18N[lang];
+  const summary7d = useMemo(() => generate7DayMoodSummary(entries, lang), [entries, lang]);
   const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'this_week' | 'this_month' | 'last_30' | 'custom'>('all');
-  const [grouping, setGrouping] = useState<'latest' | 'day' | 'week'>('day');
+  const [grouping, setGrouping] = useState<'latest' | 'day' | 'week'>('latest');
+  const [statsTab, setStatsTab] = useState<'radar' | 'bars'>('radar');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
 
-  // Filter entries
-  const filteredEntries = entries.filter((e) => {
-    const entryDate = new Date(e.date);
+  // Filter entries using local calendar boundaries
+  const filteredEntries = useMemo(() => {
     const now = new Date();
+    return entries.filter((e) => {
+      const entryDate = new Date(e.date);
+      if (Number.isNaN(entryDate.getTime())) return false;
 
-    if (timeFilter === 'today') {
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      return entryDate >= startOfToday;
-    }
-    if (timeFilter === 'this_week') {
-      const startOfWeek = new Date(now);
-      const day = startOfWeek.getDay();
-      startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1));
-      startOfWeek.setHours(0, 0, 0, 0);
-      return entryDate >= startOfWeek;
-    }
-    if (timeFilter === 'this_month') {
-      return entryDate >= new Date(now.getFullYear(), now.getMonth(), 1);
-    }
-    if (timeFilter === 'last_30') {
-      return entryDate >= new Date(now.getTime() - 30 * 86400000);
-    }
-    if (timeFilter === 'custom') {
-      if (customStart && entryDate < new Date(customStart)) return false;
-      if (customEnd && entryDate > new Date(customEnd + 'T23:59:59')) return false;
+      if (timeFilter === 'today') {
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return entryDate >= startOfToday;
+      }
+      if (timeFilter === 'this_week') {
+        const startOfWeek = new Date(now);
+        const day = startOfWeek.getDay();
+        startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1));
+        startOfWeek.setHours(0, 0, 0, 0);
+        return entryDate >= startOfWeek;
+      }
+      if (timeFilter === 'this_month') {
+        return entryDate >= new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+      if (timeFilter === 'last_30') {
+        return entryDate >= new Date(now.getTime() - 30 * 86400000);
+      }
+      if (timeFilter === 'custom') {
+        if (customStart && entryDate < new Date(`${customStart}T00:00:00`)) return false;
+        if (customEnd && entryDate > new Date(`${customEnd}T23:59:59.999`)) return false;
+        return true;
+      }
       return true;
-    }
-    return true;
-  });
+    });
+  }, [entries, timeFilter, customStart, customEnd]);
 
-  // Average score
-  const avgScore =
-    filteredEntries.length > 0
-      ? (filteredEntries.reduce((sum, e) => sum + e.score, 0) / filteredEntries.length).toFixed(1)
-      : '-';
+  // Average score & Top place
+  const avgScore = useMemo(
+    () =>
+      filteredEntries.length > 0
+        ? (filteredEntries.reduce((sum, e) => sum + e.score, 0) / filteredEntries.length).toFixed(1)
+        : '-',
+    [filteredEntries]
+  );
 
-  // Top place
-  const placeCounts: Record<string, number> = {};
-  filteredEntries.forEach((e) => {
-    if (e.place) placeCounts[e.place] = (placeCounts[e.place] || 0) + 1;
-  });
-  const topPlace =
-    Object.keys(placeCounts).length > 0
-      ? Object.keys(placeCounts).reduce((a, b) => (placeCounts[a] > placeCounts[b] ? a : b))
-      : '-';
-
-  // Streak calculation
-  const uniqueDates = [
-    ...new Set(entries.map((e) => new Date(e.date).toISOString().slice(0, 10))),
-  ].sort();
-  let currentStreak = 0;
-  let maxStreak = 0;
-  let tempStreak = 0;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-
-  for (let i = 0; i < uniqueDates.length; i++) {
-    if (i === 0) tempStreak = 1;
-    else {
-      const diff = Math.round(
-        (new Date(uniqueDates[i]).getTime() - new Date(uniqueDates[i - 1]).getTime()) / 86400000
-      );
-      tempStreak = diff === 1 ? tempStreak + 1 : 1;
-    }
-    if (tempStreak > maxStreak) maxStreak = tempStreak;
-  }
-
-  if (uniqueDates.includes(todayStr) || uniqueDates.includes(yesterdayStr)) {
-    let check = new Date(uniqueDates.includes(todayStr) ? todayStr : yesterdayStr);
-    while (uniqueDates.includes(check.toISOString().slice(0, 10))) {
-      currentStreak++;
-      check.setDate(check.getDate() - 1);
-    }
-  }
-
-  // Distribution
-  let topCount = 0;
-  let posCount = 0;
-  let neuCount = 0;
-  let diffCount = 0;
-  filteredEntries.forEach((e) => {
-    if (e.score >= 8) topCount++;
-    else if (e.score >= 6) posCount++;
-    else if (e.score >= 4) neuCount++;
-    else diffCount++;
-  });
-  const total = filteredEntries.length || 1;
-
-  // Weekdays (Monday = 0, Sunday = 6)
-  const weekdaySums = [0, 0, 0, 0, 0, 0, 0];
-  const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
-  const weekdayIndexMap = [6, 0, 1, 2, 3, 4, 5]; // Sunday is 6
-
-  filteredEntries.forEach((e) => {
-    const idx = weekdayIndexMap[new Date(e.date).getDay()];
-    weekdaySums[idx] += e.score;
-    weekdayCounts[idx]++;
-  });
-
-  // Correlations
-  const calcCorrelation = (key: 'activity' | 'place' | 'people') => {
-    const sums: Record<string, number> = {};
-    const counts: Record<string, number> = {};
+  const topPlace = useMemo(() => {
+    const placeCounts: Record<string, number> = {};
     filteredEntries.forEach((e) => {
-      const val = e[key];
-      if (val) {
-        sums[val] = (sums[val] || 0) + e.score;
-        counts[val] = (counts[val] || 0) + 1;
+      if (e.place) placeCounts[e.place] = (placeCounts[e.place] || 0) + 1;
+    });
+    const keys = Object.keys(placeCounts);
+    return keys.length > 0
+      ? keys.reduce((a, b) => (placeCounts[a] > placeCounts[b] ? a : b))
+      : '-';
+  }, [filteredEntries]);
+
+  // Streak calculation using local calendar dates & DST-safe day diffs
+  const { currentStreak, maxStreak } = useMemo(() => {
+    const uniqueSet = new Set<string>();
+    entries.forEach((e) => {
+      const d = new Date(e.date);
+      if (!Number.isNaN(d.getTime())) {
+        uniqueSet.add(toLocalDateKey(d));
       }
     });
-    return Object.keys(sums)
-      .map((item) => ({
-        label: item,
-        avg: (sums[item] / counts[item]).toFixed(1),
-        count: counts[item],
-      }))
-      .sort((a, b) => Number(b.avg) - Number(a.avg));
-  };
+    const uniqueDates = [...uniqueSet].sort();
+    let best = 0;
+    let temp = 0;
 
-  const actCorrelations = calcCorrelation('activity');
-  const placeCorrelations = calcCorrelation('place');
-  const peopleCorrelations = calcCorrelation('people');
+    for (let i = 0; i < uniqueDates.length; i++) {
+      if (i === 0) {
+        temp = 1;
+      } else {
+        const diff = dateKeyToUtcDayNumber(uniqueDates[i]) - dateKeyToUtcDayNumber(uniqueDates[i - 1]);
+        temp = diff === 1 ? temp + 1 : 1;
+      }
+      if (temp > best) best = temp;
+    }
+
+    const now = new Date();
+    const todayStr = toLocalDateKey(now);
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayStr = toLocalDateKey(yesterday);
+
+    let current = 0;
+    if (uniqueSet.has(todayStr) || uniqueSet.has(yesterdayStr)) {
+      const cursor = uniqueSet.has(todayStr)
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        : yesterday;
+      while (uniqueSet.has(toLocalDateKey(cursor))) {
+        current++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+    }
+
+    return { currentStreak: current, maxStreak: best };
+  }, [entries]);
+
+  // Distribution
+  const { topCount, posCount, neuCount, diffCount, total } = useMemo(() => {
+    let top = 0;
+    let pos = 0;
+    let neu = 0;
+    let diff = 0;
+    filteredEntries.forEach((e) => {
+      if (e.score >= 8) top++;
+      else if (e.score >= 6) pos++;
+      else if (e.score >= 4) neu++;
+      else diff++;
+    });
+    return {
+      topCount: top,
+      posCount: pos,
+      neuCount: neu,
+      diffCount: diff,
+      total: filteredEntries.length || 1,
+    };
+  }, [filteredEntries]);
+
+  // Weekdays (Monday = 0, Sunday = 6)
+  const { weekdaySums, weekdayCounts } = useMemo(() => {
+    const sums = [0, 0, 0, 0, 0, 0, 0];
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    const weekdayIndexMap = [6, 0, 1, 2, 3, 4, 5]; // Sunday is 6
+
+    filteredEntries.forEach((e) => {
+      const idx = weekdayIndexMap[new Date(e.date).getDay()];
+      sums[idx] += e.score;
+      counts[idx]++;
+    });
+    return { weekdaySums: sums, weekdayCounts: counts };
+  }, [filteredEntries]);
+
+  // Correlations
+  const { actCorrelations, placeCorrelations, peopleCorrelations } = useMemo(() => {
+    const calcCorrelation = (key: 'activity' | 'place' | 'people') => {
+      const sums: Record<string, number> = {};
+      const counts: Record<string, number> = {};
+      filteredEntries.forEach((e) => {
+        const val = e[key];
+        if (val) {
+          sums[val] = (sums[val] || 0) + e.score;
+          counts[val] = (counts[val] || 0) + 1;
+        }
+      });
+      return Object.keys(sums)
+        .map((item) => ({
+          label: item,
+          avg: (sums[item] / counts[item]).toFixed(1),
+          count: counts[item],
+        }))
+        .sort((a, b) => Number(b.avg) - Number(a.avg));
+    };
+
+    return {
+      actCorrelations: calcCorrelation('activity'),
+      placeCorrelations: calcCorrelation('place'),
+      peopleCorrelations: calcCorrelation('people'),
+    };
+  }, [filteredEntries]);
 
   // Evolution Chart Data (By Day / By Week)
   const getWeekKey = (d: Date) => {
@@ -153,8 +206,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
     return `W${weekNum} ${date.getFullYear()}`;
   };
 
-  const sortedChronological = [...filteredEntries].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  const sortedChronological = useMemo(
+    () => [...filteredEntries].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+    [filteredEntries]
   );
 
   const latestRecorded =
@@ -163,7 +217,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
     ? moods.find((m) => m.score === latestRecorded.score)?.emoji || '🙂'
     : '🙂';
 
-  const chartPoints: { label: string; value: number }[] = (() => {
+  const chartPoints: { label: string; value: number }[] = useMemo(() => {
     if (sortedChronological.length === 0) return [];
     if (grouping === 'latest') {
       const todayKey = new Date().toDateString();
@@ -202,7 +256,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       label: k,
       value: Number((groups[k].sum / groups[k].count).toFixed(1)),
     }));
-  })();
+  }, [sortedChronological, grouping, lang]);
 
   const chartSvg = (() => {
     const w = 300;
@@ -233,8 +287,46 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
     return { w, h, padX, padY, ch, coords, linePath, areaPath };
   })();
 
+  const summaryToneStyles = {
+    positive: {
+      card: 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-900/50',
+      iconWrap: 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300',
+      label: 'text-emerald-700 dark:text-emerald-300',
+    },
+    balanced: {
+      card: 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-900/50',
+      iconWrap: 'bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300',
+      label: 'text-blue-700 dark:text-blue-300',
+    },
+    challenging: {
+      card: 'bg-amber-50/85 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-900/50',
+      iconWrap: 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300',
+      label: 'text-amber-700 dark:text-amber-300',
+    },
+    neutral: {
+      card: 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700/60',
+      iconWrap: 'bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300',
+      label: 'text-purple-700 dark:text-purple-300',
+    },
+  }[summary7d.tone];
+
   return (
     <div className="flex flex-col gap-4 p-4 pb-24 text-slate-800 dark:text-slate-100">
+      {/* 0. Compact 7-Day Offline Pattern Summary Card */}
+      <div className={`px-3.5 py-3 rounded-2xl shadow-sm border flex items-start gap-2.5 ${summaryToneStyles.card}`}>
+        <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${summaryToneStyles.iconWrap}`}>
+          <Sparkles className="w-3.5 h-3.5" />
+        </div>
+        <div className="min-w-0 space-y-0.5">
+          <p className={`text-[10px] font-bold uppercase tracking-wider ${summaryToneStyles.label}`}>
+            {t.summary7dTitle}
+          </p>
+          <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 font-medium">
+            {summary7d.sentence}
+          </p>
+        </div>
+      </div>
+
       {/* 1. Timeframe Filter */}
       <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
         <div className="flex justify-between items-center">
@@ -443,81 +535,127 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         </div>
       </div>
 
-      {/* 4. Mood Distribution Breakdown */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-        <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
-          {t.chartDistribution}
-        </h2>
-        <div className="space-y-2 text-xs">
-          {[
-            { label: t.distTop, count: topCount, color: 'bg-emerald-500', barColor: '#10B981' },
-            { label: t.distPos, count: posCount, color: 'bg-blue-500', barColor: '#3B82F6' },
-            { label: t.distNeu, count: neuCount, color: 'bg-amber-500', barColor: '#F59E0B' },
-            { label: t.distDiff, count: diffCount, color: 'bg-rose-500', barColor: '#EF4444' },
-          ].map((item) => {
-            const pct = Math.round((item.count / total) * 100);
-            return (
-              <div key={item.label} className="space-y-1">
-                <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                  <span className="flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${item.color}`} />
-                    {item.label}
-                  </span>
-                  <span>{item.count}x ({pct}%)</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${pct}%`, backgroundColor: item.barColor }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* 3.25 Monthly Mood Calendar Overview */}
+      <MoodCalendarView entries={entries} moods={moods} lang={lang} />
+
+      {/* 3.5 Sub-navigation Tabs: Spider & Activity Heat Map (default) vs Bar Charts */}
+      <div
+        role="tablist"
+        aria-label="Statistics view"
+        className="grid grid-cols-2 gap-1 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 text-xs font-medium"
+      >
+        <button
+          role="tab"
+          aria-selected={statsTab === 'radar'}
+          onClick={() => setStatsTab('radar')}
+          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
+            statsTab === 'radar'
+              ? 'bg-purple-700 text-white shadow-sm font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <Radar className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{t.statsTabRadar}</span>
+        </button>
+        <button
+          role="tab"
+          aria-selected={statsTab === 'bars'}
+          onClick={() => setStatsTab('bars')}
+          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
+            statsTab === 'bars'
+              ? 'bg-purple-700 text-white shadow-sm font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{t.statsTabBars}</span>
+        </button>
       </div>
 
-      {/* 5. Weekday Analysis */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
-        <div className="flex items-center space-x-2 text-purple-600 dark:text-purple-400">
-          <Calendar className="w-4 h-4" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider">
-            {t.weekdayAnalysis}
-          </h2>
-        </div>
+      {statsTab === 'radar' ? (
+        <>
+          {/* Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map */}
+          <MoodSpiderChart entries={filteredEntries} lang={lang} />
+          <DailyActivityHeatmap entries={filteredEntries} lang={lang} />
+        </>
+      ) : (
+        <>
+          {/* Tab 2: Bar Charts (Distribution, Weekdays, Correlations) */}
+          {/* 4. Mood Distribution Breakdown */}
+          <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
+            <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+              {t.chartDistribution}
+            </h2>
+            <div className="space-y-2 text-xs">
+              {[
+                { label: t.distTop, count: topCount, color: 'bg-emerald-500', barColor: '#10B981' },
+                { label: t.distPos, count: posCount, color: 'bg-blue-500', barColor: '#3B82F6' },
+                { label: t.distNeu, count: neuCount, color: 'bg-amber-500', barColor: '#F59E0B' },
+                { label: t.distDiff, count: diffCount, color: 'bg-rose-500', barColor: '#EF4444' },
+              ].map((item) => {
+                const pct = Math.round((item.count / total) * 100);
+                return (
+                  <div key={item.label} className="space-y-1">
+                    <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      <span className="flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${item.color}`} />
+                        {item.label}
+                      </span>
+                      <span>{item.count}x ({pct}%)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%`, backgroundColor: item.barColor }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-        <div className="space-y-2">
-          {t.weekdays.map((dayName, idx) => {
-            const count = weekdayCounts[idx];
-            const avg = count > 0 ? (weekdaySums[idx] / count).toFixed(1) : null;
-            const pct = avg ? (parseFloat(avg) / 10) * 100 : 0;
-            const colorClass = avg
-              ? parseFloat(avg) >= 7.5
-                ? 'bg-emerald-500'
-                : parseFloat(avg) >= 5.5
-                ? 'bg-purple-500'
-                : 'bg-amber-500'
-              : 'bg-slate-300 dark:bg-slate-700';
+          {/* 5. Weekday Analysis */}
+          <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
+            <div className="flex items-center space-x-2 text-purple-600 dark:text-purple-400">
+              <Calendar className="w-4 h-4" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider">
+                {t.weekdayAnalysis}
+              </h2>
+            </div>
 
-            return (
-              <div key={dayName} className="space-y-1">
-                <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                  <span>{dayName}</span>
-                  <span>{avg ? `${avg}/10 (${count}x)` : t.noData}</span>
-                </div>
-                <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full ${colorClass} rounded-full transition-all duration-500`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+            <div className="space-y-2">
+              {t.weekdays.map((dayName, idx) => {
+                const count = weekdayCounts[idx];
+                const avg = count > 0 ? (weekdaySums[idx] / count).toFixed(1) : null;
+                const pct = avg ? (parseFloat(avg) / 10) * 100 : 0;
+                const colorClass = avg
+                  ? parseFloat(avg) >= 7.5
+                    ? 'bg-emerald-500'
+                    : parseFloat(avg) >= 5.5
+                    ? 'bg-purple-500'
+                    : 'bg-amber-500'
+                  : 'bg-slate-300 dark:bg-slate-700';
 
-      {/* 6. Correlations & Insights */}
+                return (
+                  <div key={dayName} className="space-y-1">
+                    <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      <span>{dayName}</span>
+                      <span>{avg ? `${avg}/10 (${count}x)` : t.noData}</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${colorClass} rounded-full transition-all duration-500`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6. Correlations & Insights */}
       <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
         <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400">
           <Brain className="w-4 h-4" />
@@ -611,6 +749,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

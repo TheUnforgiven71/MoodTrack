@@ -52,6 +52,41 @@
     <string name="weekday_fri">Friday</string>
     <string name="weekday_sat">Saturday</string>
     <string name="weekday_sun">Sunday</string>
+    <string name="daily_activity_title">Daily Activity Heat Map (24h)</string>
+    <string name="daily_activity_subtitle">When you log moods across the day</string>
+    <string name="peak_hour_label">Peak habit</string>
+    <string name="heat_less">Less</string>
+    <string name="heat_more">More</string>
+    <string name="tap_hour_hint">Tap an hour slice for details</string>
+    <string name="spider_title">Mood Balance Radar</string>
+    <string name="spider_subtitle">Average score out of 10 per axis</string>
+    <string name="spider_dim_weekdays">Weekdays</string>
+    <string name="spider_dim_activity">Activity</string>
+    <string name="spider_dim_place">Location</string>
+    <string name="spider_dim_people">Companion</string>
+    <string name="spider_min_axes">At least 3 distinct items required to plot the spider chart</string>
+    <string name="spider_top_axis">Top axis</string>
+    <string name="stats_tab_radar">Radar &amp; Activity</string>
+    <string name="stats_tab_bars">Bar Charts</string>
+    <string name="summary_7d_title">7-Day Summary</string>
+    <string name="summary_locale">en</string>
+    <string name="calendar_title">Monthly Mood Calendar</string>
+    <string name="calendar_subtitle">At-a-glance overview by primary daily mood</string>
+    <string name="calendar_logged_days">%1$d logged days</string>
+    <string name="calendar_empty_month">No moods logged for this month</string>
+    <string name="calendar_tap_hint">Tap a day to see its mean and entries</string>
+    <string name="calendar_primary_mood">Primary mood</string>
+    <string name="calendar_day_mean">Mean: %1$s/10</string>
+    <string name="calendar_no_entries_day">No moods logged on this day</string>
+    <string name="calendar_entries_count">%1$d entry(ies)</string>
+    <string name="calendar_avg_short">avg %1$s/10</string>
+    <string name="calendar_mon_short">M</string>
+    <string name="calendar_tue_short">T</string>
+    <string name="calendar_wed_short">W</string>
+    <string name="calendar_thu_short">T</string>
+    <string name="calendar_fri_short">F</string>
+    <string name="calendar_sat_short">S</string>
+    <string name="calendar_sun_short">S</string>
     <string name="correlations_title">Correlations &amp; Insights</string>
     <string name="avg_by_activity">Average Mood by Activity</string>
     <string name="avg_by_place">Average Mood by Location</string>
@@ -76,13 +111,14 @@
     <string name="theme_dark">Dark</string>
 
     <string name="reminders_title">Reminders &amp; Notifications</string>
+    <string name="daily_reminders_toggle">Daily mood reminders</string>
     <string name="reminders_subtitle">Set daily alarms to complete your check-in</string>
     <string name="enable">Enable</string>
     <string name="active_reminders">Active Reminders</string>
     <string name="add_reminder">Add</string>
     <string name="select_time_title">Select Reminder Time</string>
     <string name="btn_ok">Confirm</string>
-    <string name="test_notification">Test Notification</string>
+    <string name="test_notification">Test Daily Mood Reminder</string>
     <string name="exact_alarm_notice">Allow exact alarms in Android settings so reminders fire when app is closed.</string>
     <string name="allow_exact_alarm">Allow Alarms</string>
 
@@ -124,7 +160,34 @@
     <string name="toast_reset">Application data reset</string>
     <string name="toast_reminder_added">Reminder scheduled</string>
 
+    <string name="streak_alert_toggle">Streak-risk reminder (18h)</string>
+    <string name="streak_alert_subtitle">Alert 18 hours after your latest entry if none was logged since</string>
     <string name="notification_channel_name">Daily Mood Reminders</string>
     <string name="notification_title">Daily Mood Check-in</string>
     <string name="notification_body">Time for your check-in! How are you feeling right now?</string>
+    <string name="streak_reminder_title">Keep your MoodTrack streak alive</string>
+    <string name="streak_reminder_body">No entry logged in the last 18 hours. Take a moment to record your mood today.</string>
+
+    <string name="weekly_backup_toggle">Weekly backup reminder (7d)</string>
+    <string name="weekly_backup_subtitle">Reminder every week to export a manual offline backup</string>
+    <string name="weekly_backup_reminder_title">Time for a MoodTrack backup</string>
+    <string name="weekly_backup_reminder_body">It has been a week! Export a manual offline JSON or CSV backup in Settings.</string>
+
+    <string name="font_credits_title">Bundled Fonts</string>
+    <string name="font_link_label">View font</string>
+    <string name="privacy_policy_btn">Privacy Policy</string>
+    <string name="privacy_policy_title">Privacy Policy</string>
+    <string name="privacy_policy_subtitle">100% Offline Data Guarantee</string>
+    <string name="privacy_hero_title">No data ever leaves your device</string>
+    <string name="privacy_hero_body">MoodTrack is engineered to operate completely offline with no accounts, no servers, and zero data collection.</string>
+    <string name="privacy_section1_title">100% Local Storage</string>
+    <string name="privacy_section1_body">Every mood entry, personal note, custom mood, location, companion, activity, and reminder preference is stored exclusively on your device using a local SQLite Room database and Android SharedPreferences.</string>
+    <string name="privacy_section2_title">Zero Internet Access &amp; Zero Tracking</string>
+    <string name="privacy_section2_body">MoodTrack requests no network permissions (INTERNET removed). No data is ever transmitted to cloud servers, analytics providers, crash trackers, or third parties.</string>
+    <string name="privacy_section3_title">On-Device Reminders &amp; Insights</string>
+    <string name="privacy_section3_body">Daily check-ins, 18-hour streak-risk alerts, weekly backup reminders, and 7-day pattern summaries run entirely offline on your device via Android AlarmManager.</string>
+    <string name="privacy_section4_title">Manual Backups &amp; Optional External Links</string>
+    <string name="privacy_section4_body">Your data only leaves the app if you manually export a JSON or CSV backup file. External links in Credits (GitHub repository and font author pages) open in your system browser only when tapped and never transmit app data.</string>
+    <string name="privacy_section5_title">100% Open Source &amp; Fair Use</string>
+    <string name="privacy_section5_body">MoodTrack is 100% open source and its code can be freely reviewed on GitHub. This app is completely free to use—please do not use it for profit, and do not reuse all or part of it without asking permission and giving proper credit.</string>
 </resources>

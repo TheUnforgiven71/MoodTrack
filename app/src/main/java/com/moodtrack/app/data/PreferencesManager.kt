@@ -184,6 +184,18 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean(KEY_REMINDERS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
 
+    var streakAlertsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_STREAK_ALERTS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_STREAK_ALERTS_ENABLED, value).apply()
+
+    var weeklyBackupAlertsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, value).apply()
+
+    var lastEntryMillis: Long
+        get() = prefs.getLong(KEY_LAST_ENTRY_MILLIS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_ENTRY_MILLIS, value).apply()
+
     var reminderTimes: List<String>
         get() {
             val raw = prefs.getString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS) ?: DEFAULT_REMINDERS
@@ -274,7 +286,10 @@ class PreferencesManager(context: Context) {
             .putString(KEY_THEME_MODE, THEME_SYSTEM)
             .putString(KEY_LANGUAGE_MODE, LANG_SYSTEM)
             .putBoolean(KEY_REMINDERS_ENABLED, true)
+            .putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
+            .putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
             .putString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS)
+            .remove(KEY_LAST_ENTRY_MILLIS)
             .remove(KEY_CUSTOM_MOODS)
             .remove(KEY_CUSTOM_PLACES)
             .remove(KEY_CUSTOM_PEOPLE)
@@ -287,6 +302,9 @@ class PreferencesManager(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LANGUAGE_MODE = "language_mode"
         private const val KEY_REMINDERS_ENABLED = "reminders_enabled"
+        private const val KEY_STREAK_ALERTS_ENABLED = "streak_alerts_enabled"
+        private const val KEY_WEEKLY_BACKUP_ALERTS_ENABLED = "weekly_backup_alerts_enabled"
+        private const val KEY_LAST_ENTRY_MILLIS = "last_entry_millis"
         private const val KEY_REMINDER_TIMES = "reminder_times"
         private const val KEY_SCHEDULED_ALARMS = "scheduled_alarm_times"
         private const val KEY_CUSTOM_MOODS = "custom_moods_json"

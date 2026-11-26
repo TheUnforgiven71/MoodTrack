@@ -18,17 +18,40 @@ class AlarmReceiver : BroadcastReceiver() {
         )
         wakeLock?.acquire(10_000L)
         try {
-            MoodNotificationWorker.showDailyMoodNotification(context)
+            val isStreakRisk = intent.action == NotificationScheduler.ACTION_STREAK_RISK_ALARM ||
+                intent.getBooleanExtra(NotificationScheduler.EXTRA_IS_STREAK_RISK, false)
+            val isWeeklyBackup = intent.action == NotificationScheduler.ACTION_WEEKLY_BACKUP_ALARM ||
+                intent.getBooleanExtra(NotificationScheduler.EXTRA_IS_WEEKLY_BACKUP, false)
 
-            val hour = intent.getIntExtra(NotificationScheduler.EXTRA_HOUR, -1)
-            val minute = intent.getIntExtra(NotificationScheduler.EXTRA_MINUTE, -1)
-            if (hour in 0..23 && minute in 0..59) {
-                NotificationScheduler.scheduleDailyReminder(
-                    context = context,
-                    hourOfDay = hour,
-                    minute = minute,
-                    forceNextDay = true
-                )
+            when {
+                isStreakRisk -> {
+                    if (prefs.streakAlertsEnabled && prefs.lastEntryMillis > 0L) {
+                        val elapsed = System.currentTimeMillis() - prefs.lastEntryMillis
+                        if (elapsed >= NotificationScheduler.STREAK_RISK_DELAY_MS - 60_000L) {
+                            MoodNotificationWorker.showStreakRiskNotification(context)
+                        }
+                    }
+                }
+                isWeeklyBackup -> {
+                    if (prefs.weeklyBackupAlertsEnabled) {
+                        MoodNotificationWorker.showWeeklyBackupNotification(context)
+                        NotificationScheduler.scheduleWeeklyBackupReminder(context, forceNextWeek = true)
+                    }
+                }
+                else -> {
+                    MoodNotificationWorker.showDailyMoodNotification(context)
+
+                    val hour = intent.getIntExtra(NotificationScheduler.EXTRA_HOUR, -1)
+                    val minute = intent.getIntExtra(NotificationScheduler.EXTRA_MINUTE, -1)
+                    if (hour in 0..23 && minute in 0..59) {
+                        NotificationScheduler.scheduleDailyReminder(
+                            context = context,
+                            hourOfDay = hour,
+                            minute = minute,
+                            forceNextDay = true
+                        )
+                    }
+                }
             }
         } finally {
             if (wakeLock?.isHeld == true) {

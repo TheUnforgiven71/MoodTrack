@@ -27,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -81,6 +83,7 @@ import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
 import com.moodtrack.app.ui.components.resolveTagIcon
+import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -107,6 +110,7 @@ fun SettingsScreen(
     onImportBackup: (MoodBackupPayload) -> Unit,
     onResetAll: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -114,6 +118,8 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var remindersEnabled by remember { mutableStateOf(prefs.remindersEnabled) }
+    var streakAlertsEnabled by remember { mutableStateOf(prefs.streakAlertsEnabled) }
+    var weeklyBackupAlertsEnabled by remember { mutableStateOf(prefs.weeklyBackupAlertsEnabled) }
     var reminderTimes by remember { mutableStateOf(prefs.reminderTimes) }
     var selectedHour by remember { mutableIntStateOf(12) }
     var selectedMinute by remember { mutableIntStateOf(0) }
@@ -345,16 +351,24 @@ fun SettingsScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.reminders_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = stringResource(R.string.reminders_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = stringResource(R.string.daily_reminders_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = stringResource(R.string.reminders_subtitle),
@@ -368,6 +382,173 @@ fun SettingsScreen(
                             remindersEnabled = enabled
                             prefs.remindersEnabled = enabled
                             NotificationScheduler.rescheduleAll(context, reminderTimes, enabled)
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.active_reminders),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (remindersEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    reminderTimes.forEach { time ->
+                        AssistChip(
+                            onClick = { },
+                            enabled = remindersEnabled,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.AccessTime,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text(time) },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        val updated = reminderTimes.filterNot { it == time }
+                                        reminderTimes = updated
+                                        prefs.reminderTimes = updated
+                                        NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
+                                    },
+                                    enabled = remindersEnabled,
+                                    modifier = Modifier.size(18.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        enabled = remindersEnabled,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute))
+                    }
+
+                    Button(
+                        onClick = {
+                            val formatted = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
+                            if (!reminderTimes.contains(formatted)) {
+                                val updated = (reminderTimes + formatted).sorted()
+                                reminderTimes = updated
+                                prefs.reminderTimes = updated
+                                NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
+                                onShowMessage(reminderAddedMsg)
+                            }
+                        },
+                        enabled = remindersEnabled,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.add_reminder))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.streak_alert_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (remindersEnabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Text(
+                            text = stringResource(R.string.streak_alert_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = streakAlertsEnabled,
+                        enabled = remindersEnabled,
+                        onCheckedChange = { enabled ->
+                            streakAlertsEnabled = enabled
+                            prefs.streakAlertsEnabled = enabled
+                            NotificationScheduler.scheduleStreakRiskReminder(context, prefs.lastEntryMillis)
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.weekly_backup_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (remindersEnabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Text(
+                            text = stringResource(R.string.weekly_backup_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = weeklyBackupAlertsEnabled,
+                        enabled = remindersEnabled,
+                        onCheckedChange = { enabled ->
+                            weeklyBackupAlertsEnabled = enabled
+                            prefs.weeklyBackupAlertsEnabled = enabled
+                            if (enabled) {
+                                NotificationScheduler.scheduleWeeklyBackupReminder(context)
+                            } else {
+                                NotificationScheduler.cancelWeeklyBackupReminder(context)
+                            }
                         }
                     )
                 }
@@ -394,88 +575,11 @@ fun SettingsScreen(
                                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                                     data = Uri.parse("package:${context.packageName}")
                                 }
-                                context.startActivity(intent)
+                                runCatching { context.startActivity(intent) }
                             }) {
                                 Text(stringResource(R.string.allow_exact_alarm))
                             }
                         }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.active_reminders), style = MaterialTheme.typography.labelMedium)
-
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    reminderTimes.forEach { time ->
-                        AssistChip(
-                            onClick = { },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.AccessTime,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(time) },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        val updated = reminderTimes.filterNot { it == time }
-                                        reminderTimes = updated
-                                        prefs.reminderTimes = updated
-                                        NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
-                                    },
-                                    modifier = Modifier.size(18.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { showTimePicker = true },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AccessTime,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute))
-                    }
-
-                    Button(
-                        onClick = {
-                            val formatted = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
-                            if (!reminderTimes.contains(formatted)) {
-                                val updated = (reminderTimes + formatted).sorted()
-                                reminderTimes = updated
-                                prefs.reminderTimes = updated
-                                NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
-                                onShowMessage(reminderAddedMsg)
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.add_reminder))
                     }
                 }
 
@@ -780,6 +884,120 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.font_credits_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Plus Jakarta Sans",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Tokotype",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://fonts.google.com/specimen/Plus+Jakarta+Sans")
+                            )
+                            runCatching { context.startActivity(intent) }
+                        }) {
+                            Text(stringResource(R.string.font_link_label))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "JetBrains Mono",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "JetBrains",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://www.jetbrains.com/lp/mono/")
+                            )
+                            runCatching { context.startActivity(intent) }
+                        }) {
+                            Text(stringResource(R.string.font_link_label))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onOpenPrivacyPolicy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.privacy_policy_btn))
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
@@ -787,8 +1005,9 @@ fun SettingsScreen(
                             Intent.ACTION_VIEW,
                             Uri.parse("https://github.com/TheUnforgiven71/MoodTrack")
                         )
-                        context.startActivity(intent)
+                        runCatching { context.startActivity(intent) }
                     },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(stringResource(R.string.github_link))
@@ -837,6 +1056,9 @@ fun SettingsScreen(
                         showResetDialog = false
                         reminderTimes = listOf("09:00", "20:00")
                         remindersEnabled = true
+                        streakAlertsEnabled = true
+                        weeklyBackupAlertsEnabled = true
+                        prefs.lastEntryMillis = 0L
                         NotificationScheduler.rescheduleAll(context, reminderTimes, true)
                         onResetAll()
                     }

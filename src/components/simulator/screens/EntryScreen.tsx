@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Language, HtmlMoodEntry, MoodOption, TagOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
 import { Clock, Check } from 'lucide-react';
@@ -33,6 +33,24 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   );
   const [note, setNote] = useState<string>('');
+
+  useEffect(() => {
+    if (selectedPlace && !places.some((p) => p.label === selectedPlace)) {
+      setSelectedPlace(places[0]?.label || '');
+    }
+  }, [places, selectedPlace]);
+
+  useEffect(() => {
+    if (selectedPeople && !people.some((p) => p.label === selectedPeople)) {
+      setSelectedPeople(people[0]?.label || '');
+    }
+  }, [people, selectedPeople]);
+
+  useEffect(() => {
+    if (selectedActivity && !activities.some((a) => a.label === selectedActivity)) {
+      setSelectedActivity(activities[0]?.label || '');
+    }
+  }, [activities, selectedActivity]);
 
   const currentMoodObj = moods.find((m) => m.score === selectedScore) || {
     emoji: '😊',

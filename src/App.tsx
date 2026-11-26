@@ -119,7 +119,8 @@ export default function App() {
     activities?: TagOption[];
   }) => {
     if (data.entries && Array.isArray(data.entries)) {
-      setEntries(data.entries.map((e) => localizeEntry(e, lang)));
+      const normalized = data.entries.map((e) => localizeEntry(e, lang));
+      setEntries(normalized);
     }
     if (data.moods && Array.isArray(data.moods)) {
       setMoods(localizeMoods(data.moods, lang));

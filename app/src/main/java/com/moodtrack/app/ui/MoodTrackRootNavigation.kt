@@ -1,5 +1,6 @@
 package com.moodtrack.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,11 +47,14 @@ import com.moodtrack.app.R
 import com.moodtrack.app.data.MoodEntry
 import com.moodtrack.app.data.MoodTrackDefaults
 import com.moodtrack.app.data.PreferencesManager
+import com.moodtrack.app.notifications.NotificationScheduler
 import com.moodtrack.app.ui.screens.DashboardScreen
 import com.moodtrack.app.ui.screens.EntryScreen
 import com.moodtrack.app.ui.screens.HistoryScreen
+import com.moodtrack.app.ui.screens.PrivacyPolicyScreen
 import com.moodtrack.app.ui.screens.SettingsScreen
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.util.Locale
 
 enum class MoodTrackTab {
@@ -64,7 +68,9 @@ fun MoodTrackRootNavigation(
     onThemeModeChange: (String) -> Unit,
     languageMode: String,
     onLanguageModeChange: (String) -> Unit,
-    onResetPreferences: () -> Unit
+    onResetPreferences: () -> Unit,
+    initialTab: MoodTrackTab = MoodTrackTab.ENTRY,
+    tabRequestKey: Int = 0
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as MoodTrackApp
@@ -87,10 +93,22 @@ fun MoodTrackRootNavigation(
     var people by remember { mutableStateOf(prefs.getPeople(isFrench)) }
     var activities by remember { mutableStateOf(prefs.getActivities(isFrench)) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    suspend fun syncStreakRiskAlarm() {
+        val latestMillis = dao.getAllEntryDatesDesc()
+            .mapNotNull { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            .maxOrNull() ?: 0L
+        prefs.lastEntryMillis = latestMillis
+        NotificationScheduler.scheduleStreakRiskReminder(context, latestMillis)
+    }
+
     LaunchedEffect(Unit) {
         prefs.migrateActivitiesIfNeeded(isFrench)
         activities = prefs.getActivities(isFrench)
         dao.migrateLegacyChoresActivity(if (isFrench) "Tâches" else "Tasks")
+        syncStreakRiskAlarm()
     }
 
     LaunchedEffect(isFrench) {
@@ -100,9 +118,19 @@ fun MoodTrackRootNavigation(
         activities = prefs.getActivities(isFrench)
     }
 
-    var selectedTab by remember { mutableStateOf(MoodTrackTab.ENTRY) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
+    var selectedTab by remember { mutableStateOf(initialTab) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialTab, tabRequestKey) {
+        if (tabRequestKey > 0) {
+            selectedTab = initialTab
+            showPrivacyPolicy = false
+        }
+    }
+
+    BackHandler(enabled = selectedTab == MoodTrackTab.SETTINGS && showPrivacyPolicy) {
+        showPrivacyPolicy = false
+    }
 
     val savedMsg = stringResource(R.string.toast_saved)
     val importedMsg = stringResource(R.string.toast_imported)
@@ -147,25 +175,37 @@ fun MoodTrackRootNavigation(
             NavigationBar {
                 NavigationBarItem(
                     selected = selectedTab == MoodTrackTab.ENTRY,
-                    onClick = { selectedTab = MoodTrackTab.ENTRY },
+                    onClick = {
+                        selectedTab = MoodTrackTab.ENTRY
+                        showPrivacyPolicy = false
+                    },
                     icon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
                     label = { Text(stringResource(R.string.tab_entry)) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == MoodTrackTab.STATS,
-                    onClick = { selectedTab = MoodTrackTab.STATS },
+                    onClick = {
+                        selectedTab = MoodTrackTab.STATS
+                        showPrivacyPolicy = false
+                    },
                     icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
                     label = { Text(stringResource(R.string.tab_stats)) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == MoodTrackTab.HISTORY,
-                    onClick = { selectedTab = MoodTrackTab.HISTORY },
+                    onClick = {
+                        selectedTab = MoodTrackTab.HISTORY
+                        showPrivacyPolicy = false
+                    },
                     icon = { Icon(Icons.Default.History, contentDescription = null) },
                     label = { Text(stringResource(R.string.tab_history)) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == MoodTrackTab.SETTINGS,
-                    onClick = { selectedTab = MoodTrackTab.SETTINGS },
+                    onClick = {
+                        selectedTab = MoodTrackTab.SETTINGS
+                        showPrivacyPolicy = false
+                    },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.tab_settings)) }
                 )
@@ -182,6 +222,7 @@ fun MoodTrackRootNavigation(
                 onSaveEntry = { entry: MoodEntry ->
                     coroutineScope.launch {
                         dao.insertEntry(entry)
+                        syncStreakRiskAlarm()
                         selectedTab = MoodTrackTab.STATS
                         snackbarHostState.showSnackbar(savedMsg)
                     }
@@ -201,16 +242,23 @@ fun MoodTrackRootNavigation(
                 onDeleteEntry = { entry ->
                     coroutineScope.launch {
                         dao.deleteEntry(entry)
+                        syncStreakRiskAlarm()
                     }
                 },
                 modifier = Modifier.padding(innerPadding)
             )
-            MoodTrackTab.SETTINGS -> SettingsScreen(
-                entries = localizedEntries,
-                moods = moods,
-                places = places,
-                people = people,
-                activities = activities,
+            MoodTrackTab.SETTINGS -> if (showPrivacyPolicy) {
+                PrivacyPolicyScreen(
+                    onBack = { showPrivacyPolicy = false },
+                    modifier = Modifier.padding(innerPadding)
+                )
+            } else {
+                SettingsScreen(
+                    entries = localizedEntries,
+                    moods = moods,
+                    places = places,
+                    people = people,
+                    activities = activities,
                 onUpdateMoods = { updated ->
                     moods = updated
                     prefs.saveMoods(updated)
@@ -271,6 +319,7 @@ fun MoodTrackRootNavigation(
                             activities = normalizedActivities
                             prefs.saveActivities(normalizedActivities)
                         }
+                        syncStreakRiskAlarm()
                         snackbarHostState.showSnackbar(importedMsg)
                     }
                 },
@@ -278,6 +327,7 @@ fun MoodTrackRootNavigation(
                     coroutineScope.launch {
                         dao.clearAll()
                         onResetPreferences()
+                        syncStreakRiskAlarm()
                         moods = prefs.getMoods(isFrench)
                         places = prefs.getPlaces(isFrench)
                         people = prefs.getPeople(isFrench)
@@ -285,13 +335,15 @@ fun MoodTrackRootNavigation(
                         snackbarHostState.showSnackbar(resetMsg)
                     }
                 },
-                onShowMessage = { msg ->
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(msg)
-                    }
-                },
-                modifier = Modifier.padding(innerPadding)
-            )
+                    onShowMessage = { msg ->
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    },
+                    onOpenPrivacyPolicy = { showPrivacyPolicy = true },
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
         }
     }
 }

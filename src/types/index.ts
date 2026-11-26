@@ -28,6 +28,7 @@ export interface NotificationSettings {
   enabled: boolean;
   times: string[]; // e.g. ["09:00", "20:00"]
   streakAlerts: boolean;
+  weeklyBackupAlerts: boolean;
   soundEnabled: boolean;
   vibrateEnabled: boolean;
 }
@@ -35,8 +36,8 @@ export interface NotificationSettings {
 export interface AppMetadataConfig {
   appName: string;
   packageName: string;
-  versionName: string; // "1.0.5"
-  versionCode: number; // 6
+  versionName: string; // "1.0.6"
+  versionCode: number; // 7
   buildType: 'debug' | 'release';
   author: string;
   minSdk: number;

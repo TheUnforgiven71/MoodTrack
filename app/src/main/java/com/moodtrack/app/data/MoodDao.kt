@@ -12,6 +12,9 @@ interface MoodDao {
     @Query("SELECT * FROM mood_entries ORDER BY date DESC")
     fun getAllEntries(): Flow<List<MoodEntry>>
 
+    @Query("SELECT * FROM mood_entries ORDER BY date DESC")
+    suspend fun getAllEntriesOnce(): List<MoodEntry>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEntry(entry: MoodEntry): Long
 
@@ -29,6 +32,9 @@ interface MoodDao {
 
     @Query("UPDATE mood_entries SET activity = :newActivity WHERE LOWER(TRIM(activity)) IN ('tâches ménagères', 'taches menageres', 'chores')")
     suspend fun migrateLegacyChoresActivity(newActivity: String)
+
+    @Query("SELECT date FROM mood_entries ORDER BY date DESC")
+    suspend fun getAllEntryDatesDesc(): List<String>
 
     @Query("DELETE FROM mood_entries")
     suspend fun clearAll()

@@ -52,6 +52,41 @@
     <string name="weekday_fri">Vendredi</string>
     <string name="weekday_sat">Samedi</string>
     <string name="weekday_sun">Dimanche</string>
+    <string name="daily_activity_title">Activité quotidienne (24h)</string>
+    <string name="daily_activity_subtitle">Heures de saisie pour repérer vos habitudes</string>
+    <string name="peak_hour_label">Pic d\'activité</string>
+    <string name="heat_less">Moins</string>
+    <string name="heat_more">Plus</string>
+    <string name="tap_hour_hint">Touchez un secteur pour voir le détail</string>
+    <string name="spider_title">Diagramme araignée (Équilibre)</string>
+    <string name="spider_subtitle">Score moyen sur 10 par axe</string>
+    <string name="spider_dim_weekdays">Semaine</string>
+    <string name="spider_dim_activity">Activité</string>
+    <string name="spider_dim_place">Lieu</string>
+    <string name="spider_dim_people">Entourage</string>
+    <string name="spider_min_axes">Au moins 3 éléments distincts requis pour afficher le radar</string>
+    <string name="spider_top_axis">Meilleur axe</string>
+    <string name="stats_tab_radar">Radar &amp; Activité</string>
+    <string name="stats_tab_bars">Diagrammes</string>
+    <string name="summary_7d_title">Aperçu sur 7 jours</string>
+    <string name="summary_locale">fr</string>
+    <string name="calendar_title">Calendrier mensuel</string>
+    <string name="calendar_subtitle">Vue d\'ensemble selon l\'humeur principale du jour</string>
+    <string name="calendar_logged_days">%1$d j saisis</string>
+    <string name="calendar_empty_month">Aucune humeur enregistrée ce mois-ci</string>
+    <string name="calendar_tap_hint">Touchez un jour pour voir la moyenne et le détail</string>
+    <string name="calendar_primary_mood">Humeur principale</string>
+    <string name="calendar_day_mean">Moyenne : %1$s/10</string>
+    <string name="calendar_no_entries_day">Aucune humeur enregistrée ce jour-là</string>
+    <string name="calendar_entries_count">%1$d entrée(s)</string>
+    <string name="calendar_avg_short">moy. %1$s/10</string>
+    <string name="calendar_mon_short">L</string>
+    <string name="calendar_tue_short">M</string>
+    <string name="calendar_wed_short">M</string>
+    <string name="calendar_thu_short">J</string>
+    <string name="calendar_fri_short">V</string>
+    <string name="calendar_sat_short">S</string>
+    <string name="calendar_sun_short">D</string>
     <string name="correlations_title">Corrélations &amp; Insights</string>
     <string name="avg_by_activity">Humeur moyenne par Activité</string>
     <string name="avg_by_place">Humeur moyenne par Lieu</string>
@@ -76,13 +111,14 @@
     <string name="theme_dark">Sombre</string>
 
     <string name="reminders_title">Rappels &amp; Notifications</string>
+    <string name="daily_reminders_toggle">Rappels d\'humeur quotidiens</string>
     <string name="reminders_subtitle">Programmez des alarmes pour faire votre bilan</string>
     <string name="enable">Activer</string>
     <string name="active_reminders">Horaires actifs</string>
     <string name="add_reminder">Ajouter</string>
     <string name="select_time_title">Choisir l\'heure du rappel</string>
     <string name="btn_ok">Valider</string>
-    <string name="test_notification">Tester la notification</string>
+    <string name="test_notification">Tester le rappel d\'humeur quotidien</string>
     <string name="exact_alarm_notice">Autorisez les alarmes exactes dans Android pour recevoir vos rappels même application fermée.</string>
     <string name="allow_exact_alarm">Autoriser</string>
 
@@ -124,7 +160,34 @@
     <string name="toast_reset">Application réinitialisée</string>
     <string name="toast_reminder_added">Rappel programmé</string>
 
+    <string name="streak_alert_toggle">Rappel de série à risque (18h)</string>
+    <string name="streak_alert_subtitle">Alerte 18 heures après votre dernière entrée si aucune autre n\'a été ajoutée</string>
     <string name="notification_channel_name">Rappels d\'humeur quotidiens</string>
     <string name="notification_title">Bilan d\'humeur quotidien</string>
     <string name="notification_body">C\'est l\'heure de votre bilan ! Comment vous sentez-vous ?</string>
+    <string name="streak_reminder_title">Préservez votre série MoodTrack</string>
+    <string name="streak_reminder_body">Aucune humeur enregistrée depuis 18 heures. Prenez un instant pour noter votre humeur aujourd\'hui.</string>
+
+    <string name="weekly_backup_toggle">Rappel de sauvegarde hebdo (7j)</string>
+    <string name="weekly_backup_subtitle">Rappel chaque semaine pour exporter une sauvegarde hors ligne</string>
+    <string name="weekly_backup_reminder_title">Pensez à sauvegarder MoodTrack</string>
+    <string name="weekly_backup_reminder_body">Cela fait une semaine ! Exportez une sauvegarde JSON ou CSV hors ligne dans Réglages.</string>
+
+    <string name="font_credits_title">Polices intégrées</string>
+    <string name="font_link_label">Voir la police</string>
+    <string name="privacy_policy_btn">Politique de confidentialité</string>
+    <string name="privacy_policy_title">Politique de confidentialité</string>
+    <string name="privacy_policy_subtitle">Stockage 100 % hors ligne</string>
+    <string name="privacy_hero_title">Aucune donnée ne quitte jamais votre appareil</string>
+    <string name="privacy_hero_body">MoodTrack est conçu pour fonctionner intégralement hors ligne, sans compte, sans serveur et sans partage de données.</string>
+    <string name="privacy_section1_title">Stockage 100 % local</string>
+    <string name="privacy_section1_body">Toutes vos entrées d\'humeur, notes personnelles, lieux, accompagnants, activités et préférences restent enregistrés uniquement sur votre appareil via la base locale SQLite Room et SharedPreferences.</string>
+    <string name="privacy_section2_title">Zéro connexion Internet requise</string>
+    <string name="privacy_section2_body">MoodTrack ne demande aucune permission réseau Android (INTERNET supprimée). Aucune donnée n\'est envoyée vers un serveur, un cloud, une régie publicitaire ou un outil de télémétrie.</string>
+    <string name="privacy_section3_title">Notifications et analyses sur l\'appareil</string>
+    <string name="privacy_section3_body">Vos rappels quotidiens, alertes de série à risque, rappels de sauvegarde hebdomadaire et aperçus sur 7 jours sont calculés et déclenchés localement sur votre téléphone via AlarmManager.</string>
+    <string name="privacy_section4_title">Contrôle total par sauvegarde manuelle</string>
+    <string name="privacy_section4_body">Vos données ne quittent votre appareil que si vous choisissez volontairement d\'exporter un fichier JSON ou CSV local. Les liens externes (GitHub, pages des polices) s\'ouvrent uniquement dans votre navigateur sur action de votre part.</string>
+    <string name="privacy_section5_title">100 % open source &amp; utilisation non commerciale</string>
+    <string name="privacy_section5_body">MoodTrack est 100 % open source : son code source peut être librement consulté et vérifié sur GitHub. Cette application est entièrement gratuite ; merci de ne pas l\'utiliser à des fins lucratives et de ne pas réutiliser tout ou partie du projet sans autorisation préalable ni mention de l\'auteur.</string>
 </resources>

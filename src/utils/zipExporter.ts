@@ -14,6 +14,13 @@ const BINARY_ANDROID_ASSETS = [
   'mipmap-xxhdpi/ic_launcher_round.png',
   'mipmap-xxxhdpi/ic_launcher.png',
   'mipmap-xxxhdpi/ic_launcher_round.png',
+  'font/jetbrains_mono_regular.ttf',
+  'font/jetbrains_mono_medium.ttf',
+  'font/jetbrains_mono_semibold.ttf',
+  'font/plus_jakarta_sans_regular.ttf',
+  'font/plus_jakarta_sans_medium.ttf',
+  'font/plus_jakarta_sans_semibold.ttf',
+  'font/plus_jakarta_sans_bold.ttf',
 ];
 
 export async function generateAndroidProjectZip(): Promise<Blob> {
@@ -130,32 +137,6 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
   );
 
   return await zip.generateAsync({ type: 'blob' });
-}
-
-export async function getSigningKeystoreBlob(): Promise<Blob | null> {
-  try {
-    const res = await fetch('/android-signing/moodtrack-signing.p12');
-    if (!res.ok) return null;
-    return await res.blob();
-  } catch {
-    return null;
-  }
-}
-
-export async function getSigningKeystoreBase64(): Promise<string | null> {
-  try {
-    const res = await fetch('/android-signing/moodtrack-signing.p12');
-    if (!res.ok) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    let binary = '';
-    const chunkSize = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-    }
-    return btoa(binary);
-  } catch {
-    return null;
-  }
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

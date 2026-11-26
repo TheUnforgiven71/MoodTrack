@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Language, LanguagePreference, ThemeMode, HtmlMoodEntry, MoodOption, TagOption, NotificationSettings, AppMetadataConfig } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Bell, Clock, FileCode, FileSpreadsheet, Upload, Trash2, Plus, Code2, Globe, Moon, Sun, Github, ShieldAlert } from 'lucide-react';
+import { Bell, Clock, FileCode, FileSpreadsheet, Upload, Trash2, Plus, Code2, Globe, Moon, Sun, Github, ShieldAlert, Info, ExternalLink } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
 
 interface SettingsScreenProps {
@@ -20,6 +20,9 @@ interface SettingsScreenProps {
   notificationSettings: NotificationSettings;
   onUpdateNotifications: (settings: NotificationSettings) => void;
   onTriggerTestNotification: () => void;
+  onTriggerTestStreakNotification: () => void;
+  onTriggerTestWeeklyBackupNotification: () => void;
+  onOpenPrivacyPolicy: () => void;
   onImportData: (data: { entries?: HtmlMoodEntry[]; moods?: MoodOption[]; places?: TagOption[]; people?: TagOption[]; activities?: TagOption[] }) => void;
   onResetAll: () => void;
   onShowToast: (msg: string) => void;
@@ -46,6 +49,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   notificationSettings,
   onUpdateNotifications,
   onTriggerTestNotification,
+  onTriggerTestStreakNotification,
+  onTriggerTestWeeklyBackupNotification,
+  onOpenPrivacyPolicy,
   onImportData,
   onResetAll,
   onShowToast,
@@ -313,66 +319,167 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* 1. Reminders & Notifications */}
       <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {t.remindersTitle}
-            </h2>
-            <p className="text-[11px] text-slate-400">{t.remindersSubtitle}</p>
-          </div>
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center gap-1">
-            <Bell className="w-3 h-3" />
-            <span>POST_NOTIFICATIONS</span>
-          </span>
-        </div>
+        <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          {t.remindersTitle}
+        </h2>
 
-        <div className="space-y-1.5">
-          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-            {t.activeReminders}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {notificationSettings.times.map((time, idx) => (
-              <span
-                key={time}
-                className="bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 text-xs px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 flex items-center space-x-2 font-mono"
-              >
-                <Clock className="w-3 h-3" />
-                <span>{time}</span>
-                <button
-                  onClick={() => handleRemoveReminder(idx)}
-                  className="text-purple-400 hover:text-rose-500 ml-1 transition"
-                >
-                  ✕
-                </button>
-              </span>
-            ))}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {t.dailyRemindersToggle}
+            </p>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              {t.remindersSubtitle}
+            </p>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-700/60">
-          <input
-            type="time"
-            value={newReminderTime}
-            onChange={(e) => setNewReminderTime(e.target.value)}
-            className="flex-1 p-2 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono focus:outline-none"
-          />
           <button
-            onClick={handleAddReminder}
-            className="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-medium transition flex items-center space-x-1"
+            type="button"
+            role="switch"
+            aria-checked={notificationSettings.enabled}
+            onClick={() =>
+              onUpdateNotifications({
+                ...notificationSettings,
+                enabled: !notificationSettings.enabled,
+              })
+            }
+            className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 flex items-center ${
+              notificationSettings.enabled
+                ? 'bg-purple-600 justify-end'
+                : 'bg-slate-300 dark:bg-slate-600 justify-start'
+            }`}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t.addReminder}</span>
+            <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
           </button>
         </div>
 
-        {/* Trigger Test Heads-up Notification */}
-        <button
-          onClick={onTriggerTestNotification}
-          className="w-full mt-2 py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition-all"
-        >
-          <Bell className="w-3.5 h-3.5" />
-          <span>{t.testNotifBtn}</span>
-        </button>
+        {/* Programmed Daily Reminders directly under the Reminders toggle */}
+        <div className={`space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 ${!notificationSettings.enabled ? 'opacity-50' : ''}`}>
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              {t.activeReminders}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {notificationSettings.times.map((time, idx) => (
+                <span
+                  key={time}
+                  className="bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 text-xs px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 flex items-center space-x-2 font-mono"
+                >
+                  <Clock className="w-3 h-3" />
+                  <span>{time}</span>
+                  <button
+                    onClick={() => handleRemoveReminder(idx)}
+                    className="text-purple-400 hover:text-rose-500 ml-1 transition"
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="time"
+              value={newReminderTime}
+              onChange={(e) => setNewReminderTime(e.target.value)}
+              className="flex-1 p-2 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono focus:outline-none"
+            />
+            <button
+              onClick={handleAddReminder}
+              className="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-medium transition flex items-center space-x-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t.addReminder}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Streak-risk 18h Toggle */}
+        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
+          <div className={`flex-1 ${!notificationSettings.enabled ? 'opacity-50' : ''}`}>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {t.streakAlertToggle}
+            </p>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              {t.streakAlertSubtitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={notificationSettings.streakAlerts}
+            disabled={!notificationSettings.enabled}
+            onClick={() =>
+              onUpdateNotifications({
+                ...notificationSettings,
+                streakAlerts: !notificationSettings.streakAlerts,
+              })
+            }
+            className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 flex items-center disabled:opacity-40 ${
+              notificationSettings.streakAlerts
+                ? 'bg-purple-600 justify-end'
+                : 'bg-slate-300 dark:bg-slate-600 justify-start'
+            }`}
+          >
+            <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
+          </button>
+        </div>
+
+        {/* Weekly Offline Backup Reminder (7d) Toggle */}
+        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
+          <div className={`flex-1 ${!notificationSettings.enabled ? 'opacity-50' : ''}`}>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {t.weeklyBackupToggle}
+            </p>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              {t.weeklyBackupSubtitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={notificationSettings.weeklyBackupAlerts}
+            disabled={!notificationSettings.enabled}
+            onClick={() =>
+              onUpdateNotifications({
+                ...notificationSettings,
+                weeklyBackupAlerts: !notificationSettings.weeklyBackupAlerts,
+              })
+            }
+            className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 flex items-center disabled:opacity-40 ${
+              notificationSettings.weeklyBackupAlerts
+                ? 'bg-purple-600 justify-end'
+                : 'bg-slate-300 dark:bg-slate-600 justify-start'
+            }`}
+          >
+            <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
+          </button>
+        </div>
+
+        {/* Trigger Test Heads-up Notifications */}
+        <div className="grid grid-cols-1 gap-1.5 pt-1">
+          <button
+            onClick={onTriggerTestNotification}
+            className="w-full py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition-all"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>{t.testNotifBtn}</span>
+          </button>
+          <button
+            onClick={onTriggerTestStreakNotification}
+            className="w-full py-2 px-3 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all"
+          >
+            <Bell className="w-3 h-3" />
+            <span>{t.testStreakNotifBtn}</span>
+          </button>
+          <button
+            onClick={onTriggerTestWeeklyBackupNotification}
+            className="w-full py-2 px-3 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-purple-600 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all"
+          >
+            <Bell className="w-3 h-3" />
+            <span>{t.testWeeklyBackupBtn}</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Data Management (Backup & Restore) */}
@@ -667,7 +774,52 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </p>
         </div>
 
+        {/* Bundled Font Credits */}
+        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/60 text-left space-y-1.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 text-center">
+            {t.fontCreditsTitle}
+          </p>
+          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
+            <div>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Plus Jakarta Sans</span>
+              <span className="text-slate-400"> · Tokotype</span>
+            </div>
+            <a
+              href="https://fonts.google.com/specimen/Plus+Jakarta+Sans"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
+            >
+              <span>Font</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
+            <div>
+              <span className="font-semibold font-mono text-slate-700 dark:text-slate-200">JetBrains Mono</span>
+              <span className="text-slate-400"> · JetBrains</span>
+            </div>
+            <a
+              href="https://www.jetbrains.com/lp/mono/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
+            >
+              <span>Font</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+
         <div className="pt-2 flex flex-col gap-2">
+          <button
+            onClick={onOpenPrivacyPolicy}
+            className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-95"
+          >
+            <Info className="w-3.5 h-3.5" />
+            <span>{t.privacyPolicyBtn}</span>
+          </button>
+
           <button
             onClick={() =>
               onViewCode('app/src/main/java/com/moodtrack/app/ui/screens/SettingsScreen.kt')

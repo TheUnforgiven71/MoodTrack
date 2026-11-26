@@ -3,6 +3,7 @@ package com.moodtrack.app.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,7 +11,44 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.moodtrack.app.R
 import com.moodtrack.app.data.PreferencesManager
+
+val PlusJakartaSansFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold)
+)
+
+val JetBrainsMonoFamily = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold)
+)
+
+private val DefaultTypography = Typography()
+
+val MoodTrackTypography = Typography(
+    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = PlusJakartaSansFamily),
+    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = PlusJakartaSansFamily),
+    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = PlusJakartaSansFamily),
+    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = PlusJakartaSansFamily),
+    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = PlusJakartaSansFamily),
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = PlusJakartaSansFamily),
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = PlusJakartaSansFamily),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = PlusJakartaSansFamily),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = PlusJakartaSansFamily),
+    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = PlusJakartaSansFamily),
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = PlusJakartaSansFamily),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = PlusJakartaSansFamily),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = PlusJakartaSansFamily),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = PlusJakartaSansFamily),
+    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = PlusJakartaSansFamily)
+)
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF6750A4),
@@ -67,6 +105,7 @@ fun MoodTrackTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = MoodTrackTypography,
         content = content
     )
 }

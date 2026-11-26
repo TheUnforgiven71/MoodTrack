@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { EntryScreen } from './screens/EntryScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { PrivacyPolicyScreen } from './screens/PrivacyPolicyScreen';
 import { NotificationShade } from './NotificationShade';
 import {
   Language,
@@ -83,6 +84,9 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
   const [activeNotification, setActiveNotification] = useState<SimulatedNotification | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [viewSourceMode, setViewSourceMode] = useState<'compose' | 'html_raw'>('compose');
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState<boolean>(false);
+
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const updateTime = () => {
@@ -91,12 +95,16 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
     };
     updateTime();
     const timer = setInterval(updateTime, 30000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    };
   }, []);
 
   const showToast = (msg: string) => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    toastTimeoutRef.current = setTimeout(() => setToastMessage(null), 3000);
   };
 
   const playChime = () => {
@@ -132,6 +140,38 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
         lang === 'fr'
           ? "C'est l'heure de votre bilan ! Comment vous sentez-vous ?"
           : 'Time for your check-in! How are you feeling right now?',
+      timestamp: 'Just now',
+      channelId: 'daily_mood_reminders',
+      isHeadsUp: true,
+      actions: [],
+    });
+  };
+
+  const triggerTestStreakNotification = () => {
+    playChime();
+    setActiveNotification({
+      id: `streak-${Date.now()}`,
+      title: lang === 'fr' ? 'Préservez votre série MoodTrack' : 'Keep your MoodTrack streak alive',
+      body:
+        lang === 'fr'
+          ? "Aucune humeur enregistrée depuis 18 heures. Prenez un instant pour noter votre humeur aujourd'hui."
+          : 'No entry logged in the last 18 hours. Take a moment to record your mood today.',
+      timestamp: 'Just now',
+      channelId: 'daily_mood_reminders',
+      isHeadsUp: true,
+      actions: [],
+    });
+  };
+
+  const triggerTestWeeklyBackupNotification = () => {
+    playChime();
+    setActiveNotification({
+      id: `backup-${Date.now()}`,
+      title: lang === 'fr' ? 'Pensez à sauvegarder MoodTrack' : 'Time for a MoodTrack backup',
+      body:
+        lang === 'fr'
+          ? 'Cela fait une semaine ! Exportez une sauvegarde JSON ou CSV hors ligne dans Réglages.'
+          : 'It has been a week! Export a manual offline JSON or CSV backup in Settings.',
       timestamp: 'Just now',
       channelId: 'daily_mood_reminders',
       isHeadsUp: true,
@@ -208,21 +248,19 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
           </div>
 
           {/* App Top Header — custom icon, NO language toggle */}
-          <header className="px-5 py-3 flex items-center border-b border-purple-100 dark:border-slate-800 select-none bg-[#FEF7FF] dark:bg-slate-900">
-            <div className="flex items-center space-x-2.5">
-              <img
-                src="/android-res/drawable/app_icon.png"
-                alt="MoodTrack"
-                className="w-8 h-8 rounded-full object-cover shadow-sm select-none"
-              />
-              <div>
-                <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                  MoodTrack
-                </h1>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {t.appSubtitle}
-                </p>
-              </div>
+          <header className="px-5 py-3 flex items-center space-x-3 border-b border-purple-100 dark:border-slate-800 select-none bg-[#FEF7FF] dark:bg-slate-900">
+            <img
+              src="/android-res/drawable/app_icon.png"
+              alt="MoodTrack"
+              className="w-8 h-8 rounded-full object-cover shadow-sm select-none shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                MoodTrack
+              </h1>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t.appSubtitle}
+              </p>
             </div>
           </header>
 
@@ -280,7 +318,13 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
                     onShowToast={showToast}
                   />
                 )}
-                {activeTab === 'settings' && (
+                {activeTab === 'settings' && showPrivacyPolicy && (
+                  <PrivacyPolicyScreen
+                    lang={lang}
+                    onBack={() => setShowPrivacyPolicy(false)}
+                  />
+                )}
+                {activeTab === 'settings' && !showPrivacyPolicy && (
                   <SettingsScreen
                     lang={lang}
                     langPref={langPref}
@@ -297,6 +341,9 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
                     notificationSettings={settings}
                     onUpdateNotifications={onUpdateSettings}
                     onTriggerTestNotification={triggerTestNotification}
+                    onTriggerTestStreakNotification={triggerTestStreakNotification}
+                    onTriggerTestWeeklyBackupNotification={triggerTestWeeklyBackupNotification}
+                    onOpenPrivacyPolicy={() => setShowPrivacyPolicy(true)}
                     onImportData={onImportData}
                     onResetAll={onResetAll}
                     onShowToast={showToast}
@@ -314,7 +361,10 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
           {/* Bottom Navigation Bar */}
           <nav className="h-16 bg-[#FEF7FF]/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-purple-100 dark:border-slate-800 flex items-center justify-around px-2 z-40">
             <button
-              onClick={() => setActiveTab('entry')}
+              onClick={() => {
+                setShowPrivacyPolicy(false);
+                setActiveTab('entry');
+              }}
               className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] transition-colors ${
                 activeTab === 'entry'
                   ? 'text-purple-700 dark:text-purple-300 font-semibold'
@@ -334,7 +384,10 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('dashboard')}
+              onClick={() => {
+                setShowPrivacyPolicy(false);
+                setActiveTab('dashboard');
+              }}
               className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] transition-colors ${
                 activeTab === 'dashboard'
                   ? 'text-purple-700 dark:text-purple-300 font-semibold'
@@ -354,7 +407,10 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('history')}
+              onClick={() => {
+                setShowPrivacyPolicy(false);
+                setActiveTab('history');
+              }}
               className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] transition-colors ${
                 activeTab === 'history'
                   ? 'text-purple-700 dark:text-purple-300 font-semibold'
@@ -374,7 +430,10 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('settings')}
+              onClick={() => {
+                setShowPrivacyPolicy(false);
+                setActiveTab('settings');
+              }}
               className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] transition-colors relative ${
                 activeTab === 'settings'
                   ? 'text-purple-700 dark:text-purple-300 font-semibold'
@@ -413,7 +472,10 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
         </button>
 
         <button
-          onClick={() => setActiveTab('settings')}
+          onClick={() => {
+            setShowPrivacyPolicy(false);
+            setActiveTab('settings');
+          }}
           className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 rounded-full text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors"
         >
           <span>{lang === 'fr' ? `Vérifier Version v${appConfig.versionName}` : `Verify Version v${appConfig.versionName}`}</span>

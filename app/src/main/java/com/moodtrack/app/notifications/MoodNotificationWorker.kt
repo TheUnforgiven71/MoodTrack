@@ -27,8 +27,50 @@ class MoodNotificationWorker(
 
     companion object {
         const val NOTIFICATION_ID = 2001
+        const val STREAK_NOTIFICATION_ID = 2002
+        const val WEEKLY_BACKUP_NOTIFICATION_ID = 2003
 
         fun showDailyMoodNotification(context: Context) {
+            showReminderNotification(
+                context = context,
+                notificationId = NOTIFICATION_ID,
+                tapRequestCode = 1001,
+                titleResId = R.string.notification_title,
+                bodyResId = R.string.notification_body,
+                tapAction = "com.moodtrack.app.ACTION_LOG_MOOD"
+            )
+        }
+
+        fun showStreakRiskNotification(context: Context) {
+            showReminderNotification(
+                context = context,
+                notificationId = STREAK_NOTIFICATION_ID,
+                tapRequestCode = 1002,
+                titleResId = R.string.streak_reminder_title,
+                bodyResId = R.string.streak_reminder_body,
+                tapAction = "com.moodtrack.app.ACTION_LOG_MOOD"
+            )
+        }
+
+        fun showWeeklyBackupNotification(context: Context) {
+            showReminderNotification(
+                context = context,
+                notificationId = WEEKLY_BACKUP_NOTIFICATION_ID,
+                tapRequestCode = 1003,
+                titleResId = R.string.weekly_backup_reminder_title,
+                bodyResId = R.string.weekly_backup_reminder_body,
+                tapAction = "com.moodtrack.app.ACTION_OPEN_BACKUP_SETTINGS"
+            )
+        }
+
+        private fun showReminderNotification(
+            context: Context,
+            notificationId: Int,
+            tapRequestCode: Int,
+            titleResId: Int,
+            bodyResId: Int,
+            tapAction: String
+        ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
                     context,
@@ -44,18 +86,20 @@ class MoodNotificationWorker(
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
             val tapIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                action = "com.moodtrack.app.ACTION_LOG_MOOD"
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                action = tapAction
             }
             val tapPendingIntent = PendingIntent.getActivity(
                 context,
-                1001,
+                tapRequestCode,
                 tapIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val title = localizedCtx.getString(R.string.notification_title)
-            val body = localizedCtx.getString(R.string.notification_body)
+            val title = localizedCtx.getString(titleResId)
+            val body = localizedCtx.getString(bodyResId)
 
             val notification = NotificationCompat.Builder(localizedCtx, MoodTrackApp.REMINDER_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_mood)
@@ -70,7 +114,7 @@ class MoodNotificationWorker(
                 .setAutoCancel(true)
                 .build()
 
-            notificationManager.notify(NOTIFICATION_ID, notification)
+            notificationManager.notify(notificationId, notification)
         }
     }
 }

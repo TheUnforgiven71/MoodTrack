@@ -1,51 +1,26 @@
 import React from 'react';
-import { Terminal, Download, Check, Github, KeyRound, Copy, ShieldCheck } from 'lucide-react';
-import {
-  generateAndroidProjectZip,
-  downloadBlob,
-  getSigningKeystoreBlob,
-  getSigningKeystoreBase64,
-} from '../../utils/zipExporter';
+import { Terminal, Download, Github, ShieldCheck } from 'lucide-react';
+import { generateAndroidProjectZip, downloadBlob } from '../../utils/zipExporter';
 
 export const SetupGuide: React.FC = () => {
   const [downloading, setDownloading] = React.useState(false);
-  const [copiedBase64, setCopiedBase64] = React.useState(false);
-  const [downloadingKeystore, setDownloadingKeystore] = React.useState(false);
 
   const handleDownload = async () => {
     setDownloading(true);
     try {
       const blob = await generateAndroidProjectZip();
-      downloadBlob(blob, 'MoodTrack-v1.0.5-Kotlin-Android.zip');
+      downloadBlob(blob, 'MoodTrack-v1.0.6-Kotlin-Android.zip');
     } finally {
       setDownloading(false);
-    }
-  };
-
-  const handleCopyKeystoreBase64 = async () => {
-    const b64 = await getSigningKeystoreBase64();
-    if (!b64) return;
-    await navigator.clipboard.writeText(b64);
-    setCopiedBase64(true);
-    setTimeout(() => setCopiedBase64(false), 2500);
-  };
-
-  const handleDownloadKeystore = async () => {
-    setDownloadingKeystore(true);
-    try {
-      const blob = await getSigningKeystoreBlob();
-      if (blob) downloadBlob(blob, 'moodtrack-signing.p12');
-    } finally {
-      setDownloadingKeystore(false);
     }
   };
 
   const githubSteps = [
     {
       step: '01',
-      title: 'Download the Public-Safe Android Package (v1.0.5)',
+      title: 'Download the Public-Safe Android Package (v1.0.6)',
       description:
-        'This package includes the full Kotlin Jetpack Compose app, Room SQLite database, privacy-aware AlarmManager notifications, bilingual English/French README.md, Gradle wrappers, and GitHub workflows—with NO private keystore or hardcoded passwords inside.',
+        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions), Monthly Mood Calendar, Radar & 24h Heatmap analytics, 7-day summary, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy screen, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
       action: (
         <button
           onClick={handleDownload}
@@ -53,7 +28,7 @@ export const SetupGuide: React.FC = () => {
           className="mt-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{downloading ? 'Preparing Package...' : 'Download MoodTrack v1.0.5 Package (.zip)'}</span>
+          <span>{downloading ? 'Preparing Package...' : 'Download MoodTrack v1.0.6 Package (.zip)'}</span>
         </button>
       ),
     },
@@ -61,72 +36,46 @@ export const SetupGuide: React.FC = () => {
       step: '02',
       title: 'Add Your Signing Key to GitHub Repository Secrets (Keep Updates Working)',
       description:
-        'Before building a signed Release APK on GitHub, add these 4 secrets under GitHub -> Settings -> Secrets and variables -> Actions -> Repository secrets (NOT Environment secrets): ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD.',
+        'To sign public Release APKs so users can update cleanly over previous installs, add these 4 secrets under GitHub -> Settings -> Secrets and variables -> Actions -> Repository secrets (NOT Environment secrets):',
       action: (
-        <div className="mt-2 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={handleCopyKeystoreBase64}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
-            >
-              {copiedBase64 ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedBase64 ? 'Copied ANDROID_KEYSTORE_BASE64!' : 'Copy Keystore Base64'}</span>
-            </button>
-            <button
-              onClick={handleDownloadKeystore}
-              disabled={downloadingKeystore}
-              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-              <span>{downloadingKeystore ? 'Downloading...' : 'Backup moodtrack-signing.p12'}</span>
-            </button>
+        <div className="mt-2 p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300 space-y-1">
+          <div className="text-emerald-400 flex items-center gap-1.5 font-sans font-semibold mb-1">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Required Repository Secrets:</span>
           </div>
-          <div className="p-2.5 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300 space-y-0.5">
-            <div className="text-emerald-400 flex items-center gap-1.5 font-sans font-semibold mb-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Repository Secrets Values (for existing updatable key):</span>
-            </div>
-            <div>ANDROID_KEYSTORE_BASE64 = &lt;use &quot;Copy Keystore Base64&quot; button&gt;</div>
-            <div>KEYSTORE_PASSWORD = moodtrack2026</div>
-            <div>KEY_ALIAS = moodtrack</div>
-            <div>KEY_PASSWORD = moodtrack2026</div>
-          </div>
+          <div>ANDROID_KEYSTORE_BASE64 = &lt;base64 -w0 moodtrack-signing.p12&gt;</div>
+          <div>KEYSTORE_PASSWORD = &lt;your keystore password&gt;</div>
+          <div>KEY_ALIAS = &lt;your key alias&gt;</div>
+          <div>KEY_PASSWORD = &lt;your key password&gt;</div>
         </div>
       ),
     },
     {
       step: '03',
-      title: 'Extract & Push Cleanly to Your Public GitHub Repository',
+      title: 'Push Cleanly to Your Public GitHub Repository',
       description:
-        'Unzip the package on your computer, open your terminal inside the unzipped folder, and push a clean initial commit to your repository (wipe old history or use a fresh repo before making it public):',
-      code: `# 1. Initialize clean Git repository
+        'Unzip the package on your computer, open your terminal inside the unzipped folder, and push to your repository (signing keystores remain ignored by .gitignore):',
+      code: `# 1. Initialize or update Git repository
 git init
-
-# 2. Stage all files (keystores are ignored by .gitignore)
 git add .
-git commit -m "feat: MoodTrack v1.0.5 public release (com.moodtrack.app)"
+git commit -m "feat: MoodTrack v1.0.6 release"
 
-# 3. Push clean main branch
+# 2. Push main branch
 git branch -M main
 git remote add origin https://github.com/TheUnforgiven71/MoodTrack.git
-git push -u origin main --force`,
+git push -u origin main`,
     },
     {
       step: '04',
-      title: 'GitHub Actions Automatically Compiles Your Signed APK',
+      title: 'Release-Only GitHub Workflow & Named APK (MoodTrack_<version>.apk)',
       description:
-        'Pushing triggers .github/workflows/build-apk.yml on Ubuntu 24.04. It temporarily restores your .p12 from Repository Secrets inside the runner, compiles Debug and Release APKs, and uploads them under Actions -> Artifacts.',
-    },
-    {
-      step: '05',
-      title: 'Publish Your Official GitHub Release (v1.0.5)',
-      description:
-        'To publish a public GitHub Release with the signed Debug & Release APKs attached, either push the v1.0.5 tag OR run "Publish GitHub Release (v1.0.5)" directly from the GitHub Actions tab ("Run workflow").',
+        'MoodTrack uses only .github/workflows/release.yml. When triggered by a version tag or manually via Actions -> "Run workflow", it builds only the optimized Release APK from source (no debug APK built or released publicly) and publishes it as MoodTrack_<version>.apk.',
       code: `# Option A: Push a version tag from terminal
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.6
+git push origin v1.0.6
 
-# Option B: On GitHub -> Actions -> "Publish GitHub Release (v1.0.5)" -> Run workflow
+# Option B: On GitHub -> Actions -> "Publish GitHub Release (MoodTrack)" -> Run workflow
+# Output asset: MoodTrack_v1.0.6.apk
 # Releases page: https://github.com/TheUnforgiven71/MoodTrack/releases`,
     },
   ];
@@ -135,8 +84,8 @@ git push origin v1.0.5
     {
       step: 'A',
       title: 'Local Build via Command Line (Terminal)',
-      description: 'You can also build the APK locally without Android Studio:',
-      code: 'chmod +x gradlew\n./gradlew assembleDebug\n# Output: app/build/outputs/apk/debug/app-debug.apk',
+      description: 'You can also compile the Release APK locally from source (with Gradle 8.10.2+):',
+      code: 'gradle assembleRelease\n# Output: app/build/outputs/apk/release/',
     },
     {
       step: 'B',
@@ -151,10 +100,10 @@ git push origin v1.0.5
       <div>
         <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
           <Github className="w-6 h-6 text-purple-400" />
-          <span>Automated GitHub CI/CD Build &amp; Deployment</span>
+          <span>Automated GitHub Release CI/CD</span>
         </h1>
         <p className="text-xs text-slate-400 mt-1">
-          How to automatically compile and generate ready-to-install Android APKs using GitHub Actions
+          Build from source and automatically publish signed MoodTrack_&lt;version&gt;.apk releases via GitHub Actions
         </p>
       </div>
 
