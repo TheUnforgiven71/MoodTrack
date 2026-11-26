@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Language, LanguagePreference, ThemeMode, HtmlMoodEntry, MoodOption, TagOption, NotificationSettings, AppMetadataConfig } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Bell, Clock, FileCode, FileSpreadsheet, Upload, Trash2, Plus, Code2, Globe, Moon, Sun, Github, ShieldAlert, Info, ExternalLink } from 'lucide-react';
+import { Bell, Clock, FileCode, FileSpreadsheet, Upload, Trash2, Plus, Code2, Globe, Moon, Sun, Github, ShieldAlert, Info } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
 
 interface SettingsScreenProps {
@@ -774,44 +774,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </p>
         </div>
 
-        {/* Bundled Font Credits */}
-        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/60 text-left space-y-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 text-center">
-            {t.fontCreditsTitle}
-          </p>
-          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
-            <div>
-              <span className="font-semibold text-slate-700 dark:text-slate-200">Plus Jakarta Sans</span>
-              <span className="text-slate-400"> · Tokotype</span>
-            </div>
-            <a
-              href="https://fonts.google.com/specimen/Plus+Jakarta+Sans"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
-            >
-              <span>Font</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
-            <div>
-              <span className="font-semibold font-mono text-slate-700 dark:text-slate-200">JetBrains Mono</span>
-              <span className="text-slate-400"> · JetBrains</span>
-            </div>
-            <a
-              href="https://www.jetbrains.com/lp/mono/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
-            >
-              <span>Font</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-        </div>
-
-        <div className="pt-2 flex flex-col gap-2">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-col gap-2">
           <button
             onClick={onOpenPrivacyPolicy}
             className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-95"

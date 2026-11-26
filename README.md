@@ -8,13 +8,12 @@
 
 **MoodTrack** is a privacy-first, **100% offline** mood tracking and personal analytics Android application built with **Kotlin**, **Jetpack Compose (Material 3)**, and **Room SQLite**.
 
-### What's New in v1.0.6
+### What's New in v1.0.7
 
-- **Monthly Mood Calendar**: At-a-glance monthly overview placed between *Streak & Regularity* and the analytics tabs, color-coded by each day's primary recorded mood with tap-to-inspect daily mean and individual entries.
-- **7-Day Offline Pattern Summary**: Deterministic on-device weekly summary card at the top of *Stats*.
-- **Radar & Activity vs Bar Charts Tabs**: Split statistics into **Radar & Activity** (*Mood Balance Spider Chart* + *24-Hour Daily Activity Heat Map*) and **Bar Charts** (*Distribution*, *Weekdays*, *Correlations*).
-- **Weekly Backup Reminder (7d)**: Optional weekly notification via `AlarmManager` reminding you to export a manual offline JSON/CSV backup.
-- **Bundled Typography & 100% Offline Guarantee**: Embedded `Plus Jakarta Sans` & `JetBrains Mono` locally, removed all network permissions, and added a dedicated **Privacy Policy & Fair Use** screen in *Settings*.
+- **100% Offline Combined Contexts (`Who · What · Where`)**: Automatically compares multi-tag combinations on-device (*"with X doing Y at Z"* vs *"with X2 doing Y2 at Z2"*) with interactive tap-to-compare in *Bar Charts*.
+- **Offline Notes & Context Correlations**: On-device bilingual keyword & sentiment correlation linking recurring words in personal notes with context tags and extreme moments—zero internet required.
+- **Privacy & Theme Hardening**: Disabled OS cloud Auto Backup (`android:allowBackup="false"`), moved bundled font credits inside *Privacy Policy*, fixed dark-mode divider contrast, added all 3 notification test buttons, and moved backup export/import onto `Dispatchers.IO`.
+- **Builds on v1.0.6**: *Monthly Mood Calendar*, *7-Day Offline Pattern Summary*, *Radar & 24h Heatmap* vs *Bar Charts* tabs, and *Weekly Backup Reminder (7d)*.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
@@ -50,7 +49,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
 ### Privacy & Minimum Specifications
 
-- **Zero Internet Permission**: MoodTrack requests no `INTERNET` or `ACCESS_NETWORK_STATE` permissions in `AndroidManifest.xml`. Your data never leaves your device.
+- **Zero Internet Permission & Cloud Backup Disabled**: MoodTrack requests no `INTERNET` or `ACCESS_NETWORK_STATE` permissions and sets `android:allowBackup="false"` in `AndroidManifest.xml`. Your data never leaves your device.
 - **Minimum Android Version**: Android 8.0 Oreo (API 26) — Targets Android 15 (API 35).
 - **Recommended Screen**: ≥ 320 dp width (standard smartphones & tablets).
 
@@ -60,13 +59,12 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release notes.
 
 **MoodTrack** est une application Android de suivi d'humeur et d'analyses personnelles **100 % hors ligne** et respectueuse de votre vie privée, conçue en **Kotlin**, **Jetpack Compose (Material 3)** et **Room SQLite**.
 
-### Nouveautés de la v1.0.6
+### Nouveautés de la v1.0.7
 
-- **Calendrier mensuel** : Vue mensuelle placée entre *Régularité & Série* et les onglets statistiques, colorée selon l'humeur principale du jour, avec moyenne du jour et détail des entrées au toucher.
-- **Aperçu sur 7 jours** : Résumé hebdomadaire hors ligne affiché en haut de l'onglet *Stats*.
-- **Onglets Radar & Activité vs Diagrammes** : Séparation claire entre **Radar & Activité** (*Diagramme araignée d'équilibre* + *Activité quotidienne 24h*) et **Diagrammes** (*Répartition*, *Jours de la semaine*, *Corrélations*).
-- **Rappel de sauvegarde hebdo (7j)** : Alerte hebdomadaire via `AlarmManager` pour penser à exporter une sauvegarde JSON ou CSV hors ligne.
-- **Polices intégrées & Confidentialité** : Polices `Plus Jakarta Sans` et `JetBrains Mono` embarquées localement, zéro permission réseau et écran dédié **Politique de confidentialité** dans *Réglages*.
+- **Contextes combinés 100 % hors ligne (`Qui · Quoi · Où`)** : Compare automatiquement vos combinaisons complètes sur l'appareil (*« avec X en faisant Y à Z »* contre *« avec X2 en faisant Y2 à Z2 »*) avec sélection interactive dans *Diagrammes*.
+- **Corrélations Notes & Contextes hors ligne** : Analyse locale bilingue reliant vos mots-clés récurrents et notes personnelles à vos contextes et moments marquants, sans connexion Internet.
+- **Confidentialité, thème sombre & performances** : Sauvegarde cloud Android désactivée (`android:allowBackup="false"`), crédits des polices déplacés dans *Politique de confidentialité*, contraste corrigé en mode sombre, 3 boutons de test de notification et imports/exports déportés sur `Dispatchers.IO`.
+- **Et toujours les nouveautés v1.0.6** : *Calendrier mensuel*, *Aperçu sur 7 jours*, onglets *Radar & Activité* / *Diagrammes* et *Rappel de sauvegarde hebdo (7j)*.
 
 Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des changements.
 
@@ -102,7 +100,7 @@ Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des changeme
 
 ### Confidentialité & Prérequis
 
-- **Aucune permission réseau** : L'application ne demande ni `INTERNET` ni `ACCESS_NETWORK_STATE`. Aucune donnée ne quitte votre téléphone.
+- **Aucune permission réseau & zéro cloud** : L'application ne demande ni `INTERNET` ni `ACCESS_NETWORK_STATE`, et désactive la sauvegarde cloud Android (`android:allowBackup="false"`). Aucune donnée ne quitte votre téléphone.
 - **Version Android minimale** : Android 8.0 Oreo (API 26) — Cible Android 15 (API 35).
 
 ---
@@ -125,4 +123,4 @@ To build and publish officially signed Release APKs (`MoodTrack_<version>.apk`) 
 | `KEY_ALIAS` | Signing key alias |
 | `KEY_PASSWORD` | Signing key password |
 
-Push a version tag (e.g. `git tag v1.0.6 && git push origin v1.0.6`) or trigger **Publish GitHub Release** manually from the **Actions** tab to compile from source and automatically attach `MoodTrack_<version>.apk` to a GitHub Release (no debug APKs are released publicly).
+Push a version tag (e.g. `git tag v1.0.7 && git push origin v1.0.7`) or trigger **Publish GitHub Release** manually from the **Actions** tab to compile from source and automatically attach `MoodTrack_<version>.apk` to a GitHub Release (no debug APKs are released publicly).

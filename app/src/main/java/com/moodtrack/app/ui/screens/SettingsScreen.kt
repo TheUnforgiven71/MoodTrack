@@ -1,9 +1,12 @@
 package com.moodtrack.app.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -83,8 +85,9 @@ import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
 import com.moodtrack.app.ui.components.resolveTagIcon
-import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -138,8 +141,24 @@ fun SettingsScreen(
 
     val appVersionName: String = BuildConfig.VERSION_NAME
     val exportedMsg = stringResource(R.string.toast_exported)
+    val exportErrorMsg = stringResource(R.string.toast_export_error)
     val importErrorMsg = stringResource(R.string.toast_import_error)
+    val notifPermissionNeededMsg = stringResource(R.string.toast_notif_permission_needed)
     val reminderAddedMsg = stringResource(R.string.toast_reminder_added)
+
+    fun triggerTestNotification(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                onShowMessage(notifPermissionNeededMsg)
+                return
+            }
+        }
+        action()
+    }
     var canExactAlarms by remember {
         mutableStateOf(NotificationScheduler.canScheduleExactAlarms(context))
     }
@@ -170,21 +189,27 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                val payload = MoodBackupPayload(
-                    version = appVersionName,
-                    exportDate = Instant.now().toString(),
-                    entries = entries,
-                    moods = moods,
-                    places = places,
-                    people = people,
-                    activities = activities,
-                    reminderTimes = reminderTimes
-                )
-                val jsonStr = jsonSerializer.encodeToString(payload)
-                context.contentResolver.openOutputStream(it)?.use { stream ->
-                    stream.write(jsonStr.toByteArray(Charsets.UTF_8))
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val payload = MoodBackupPayload(
+                            version = appVersionName,
+                            exportDate = Instant.now().toString(),
+                            entries = entries,
+                            moods = moods,
+                            places = places,
+                            people = people,
+                            activities = activities,
+                            reminderTimes = reminderTimes
+                        )
+                        val jsonStr = jsonSerializer.encodeToString(payload)
+                        val stream = context.contentResolver.openOutputStream(it)
+                            ?: error("Unable to open output stream")
+                        stream.use { out ->
+                            out.write(jsonStr.toByteArray(Charsets.UTF_8))
+                        }
+                    }.isSuccess
                 }
-                onShowMessage(exportedMsg)
+                onShowMessage(if (ok) exportedMsg else exportErrorMsg)
             }
         }
     }
@@ -194,23 +219,29 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                fun csvEscape(value: String): String = "\"${value.replace("\"", "\"\"")}\""
-                val header = "id,date,score,place,people,activity,note\n"
-                val rows = entries.joinToString("\n") { e ->
-                    listOf(
-                        e.id.toString(),
-                        csvEscape(e.date),
-                        e.score.toString(),
-                        csvEscape(e.place),
-                        csvEscape(e.people),
-                        csvEscape(e.activity),
-                        csvEscape(e.note)
-                    ).joinToString(",")
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        fun csvEscape(value: String): String = "\"${value.replace("\"", "\"\"")}\""
+                        val header = "id,date,score,place,people,activity,note\n"
+                        val rows = entries.joinToString("\n") { e ->
+                            listOf(
+                                e.id.toString(),
+                                csvEscape(e.date),
+                                e.score.toString(),
+                                csvEscape(e.place),
+                                csvEscape(e.people),
+                                csvEscape(e.activity),
+                                csvEscape(e.note)
+                            ).joinToString(",")
+                        }
+                        val stream = context.contentResolver.openOutputStream(it)
+                            ?: error("Unable to open output stream")
+                        stream.use { out ->
+                            out.write((header + rows).toByteArray(Charsets.UTF_8))
+                        }
+                    }.isSuccess
                 }
-                context.contentResolver.openOutputStream(it)?.use { stream ->
-                    stream.write((header + rows).toByteArray(Charsets.UTF_8))
-                }
-                onShowMessage(exportedMsg)
+                onShowMessage(if (ok) exportedMsg else exportErrorMsg)
             }
         }
     }
@@ -220,41 +251,45 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                val content = runCatching {
-                    context.contentResolver.openInputStream(it)?.use { stream ->
-                        stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
-                    }
-                }.getOrNull()
-
-                val trimmedContent = content?.trimStart().orEmpty()
-                val imported = if (trimmedContent.isEmpty()) null else runCatching {
-                    when {
-                        trimmedContent.startsWith("{") ->
-                            jsonSerializer.decodeFromString<MoodBackupPayload>(trimmedContent)
-                        trimmedContent.startsWith("[") ->
-                            MoodBackupPayload(entries = jsonSerializer.decodeFromString<List<MoodEntry>>(trimmedContent))
-                        else -> {
-                            val dataLines = trimmedContent.lines()
-                                .drop(1)
-                                .filter { line -> line.isNotBlank() }
-                            val csvEntries = dataLines.mapIndexedNotNull { idx, line ->
-                                val parts = parseCsvLine(line)
-                                if (parts.size < 3) return@mapIndexedNotNull null
-                                MoodEntry(
-                                    id = parts.getOrNull(0)?.toLongOrNull() ?: (System.currentTimeMillis() + idx),
-                                    date = parts.getOrNull(1)?.takeIf { d -> d.isNotBlank() } ?: Instant.now().toString(),
-                                    score = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(1, 10) ?: 7,
-                                    place = parts.getOrNull(3) ?: "",
-                                    people = parts.getOrNull(4) ?: "",
-                                    activity = parts.getOrNull(5) ?: "",
-                                    note = parts.getOrNull(6) ?: ""
-                                )
-                            }
-                            if (csvEntries.isEmpty() && dataLines.isNotEmpty()) null
-                            else MoodBackupPayload(entries = csvEntries)
+                val imported = withContext(Dispatchers.IO) {
+                    val content = runCatching {
+                        context.contentResolver.openInputStream(it)?.use { stream ->
+                            stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
                         }
-                    }
-                }.getOrNull()
+                    }.getOrNull()
+
+                    val trimmedContent = content?.trimStart().orEmpty()
+                    if (trimmedContent.isEmpty()) return@withContext null
+
+                    runCatching {
+                        when {
+                            trimmedContent.startsWith("{") ->
+                                jsonSerializer.decodeFromString<MoodBackupPayload>(trimmedContent)
+                            trimmedContent.startsWith("[") ->
+                                MoodBackupPayload(entries = jsonSerializer.decodeFromString<List<MoodEntry>>(trimmedContent))
+                            else -> {
+                                val dataLines = trimmedContent.lines()
+                                    .drop(1)
+                                    .filter { line -> line.isNotBlank() }
+                                val csvEntries = dataLines.mapIndexedNotNull { idx, line ->
+                                    val parts = parseCsvLine(line)
+                                    if (parts.size < 3) return@mapIndexedNotNull null
+                                    MoodEntry(
+                                        id = parts.getOrNull(0)?.toLongOrNull() ?: (System.currentTimeMillis() + idx),
+                                        date = parts.getOrNull(1)?.takeIf { d -> d.isNotBlank() } ?: Instant.now().toString(),
+                                        score = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(1, 10) ?: 7,
+                                        place = parts.getOrNull(3) ?: "",
+                                        people = parts.getOrNull(4) ?: "",
+                                        activity = parts.getOrNull(5) ?: "",
+                                        note = parts.getOrNull(6) ?: ""
+                                    )
+                                }
+                                if (csvEntries.isEmpty() && dataLines.isNotEmpty()) null
+                                else MoodBackupPayload(entries = csvEntries)
+                            }
+                        }
+                    }.getOrNull()
+                }
 
                 val hasData = imported != null && (
                     imported.entries.isNotEmpty() ||
@@ -318,6 +353,8 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.lang_en)) }
                     )
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Text(
                     text = stringResource(R.string.theme_label),
@@ -386,6 +423,8 @@ fun SettingsScreen(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = stringResource(R.string.active_reminders),
@@ -476,7 +515,7 @@ fun SettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
@@ -513,7 +552,7 @@ fun SettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
@@ -583,14 +622,53 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { MoodNotificationWorker.showDailyMoodNotification(context) },
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Notifications, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.test_notification))
+                    OutlinedButton(
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showDailyMoodNotification(context) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.test_notification))
+                    }
+                    OutlinedButton(
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showStreakRiskNotification(context) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.test_streak_notification))
+                    }
+                    OutlinedButton(
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showWeeklyBackupNotification(context) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.test_weekly_backup_notification))
+                    }
                 }
             }
         }
@@ -763,7 +841,7 @@ fun SettingsScreen(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // Custom Places (Where)
                 CustomTagEditorSection(
@@ -790,7 +868,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // Custom People (Who)
                 CustomTagEditorSection(
@@ -817,7 +895,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // Custom Activities (What)
                 CustomTagEditorSection(
@@ -886,104 +964,8 @@ fun SettingsScreen(
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = stringResource(R.string.font_credits_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Plus Jakarta Sans",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Tokotype",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://fonts.google.com/specimen/Plus+Jakarta+Sans")
-                            )
-                            runCatching { context.startActivity(intent) }
-                        }) {
-                            Text(stringResource(R.string.font_link_label))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Default.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "JetBrains Mono",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "JetBrains",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://www.jetbrains.com/lp/mono/")
-                            )
-                            runCatching { context.startActivity(intent) }
-                        }) {
-                            Text(stringResource(R.string.font_link_label))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Default.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(14.dp))
                 OutlinedButton(
                     onClick = onOpenPrivacyPolicy,
                     modifier = Modifier.fillMaxWidth(),

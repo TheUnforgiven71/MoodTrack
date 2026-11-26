@@ -1,15 +1,17 @@
 import React from 'react';
 import { Terminal, Download, Github, ShieldCheck } from 'lucide-react';
 import { generateAndroidProjectZip, downloadBlob } from '../../utils/zipExporter';
+import { INITIAL_APP_CONFIG } from '../../data/initialData';
 
 export const SetupGuide: React.FC = () => {
   const [downloading, setDownloading] = React.useState(false);
+  const version = INITIAL_APP_CONFIG.versionName;
 
   const handleDownload = async () => {
     setDownloading(true);
     try {
       const blob = await generateAndroidProjectZip();
-      downloadBlob(blob, 'MoodTrack-v1.0.6-Kotlin-Android.zip');
+      downloadBlob(blob, `MoodTrack-v${version}-Kotlin-Android.zip`);
     } finally {
       setDownloading(false);
     }
@@ -18,9 +20,9 @@ export const SetupGuide: React.FC = () => {
   const githubSteps = [
     {
       step: '01',
-      title: 'Download the Public-Safe Android Package (v1.0.6)',
+      title: `Download the Public-Safe Android Package (v${version})`,
       description:
-        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions), Monthly Mood Calendar, Radar & 24h Heatmap analytics, 7-day summary, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy screen, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
+        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions, allowBackup disabled), Monthly Mood Calendar, Radar & 24h Heatmap analytics, Combined Contexts (Who · What · Where) & Notes correlations, 7-day summary, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy with font credits, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
       action: (
         <button
           onClick={handleDownload}
@@ -28,7 +30,7 @@ export const SetupGuide: React.FC = () => {
           className="mt-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{downloading ? 'Preparing Package...' : 'Download MoodTrack v1.0.6 Package (.zip)'}</span>
+          <span>{downloading ? 'Preparing Package...' : `Download MoodTrack v${version} Package (.zip)`}</span>
         </button>
       ),
     },
@@ -58,7 +60,7 @@ export const SetupGuide: React.FC = () => {
       code: `# 1. Initialize or update Git repository
 git init
 git add .
-git commit -m "feat: MoodTrack v1.0.6 release"
+git commit -m "feat: MoodTrack v${version} release"
 
 # 2. Push main branch
 git branch -M main
@@ -71,11 +73,11 @@ git push -u origin main`,
       description:
         'MoodTrack uses only .github/workflows/release.yml. When triggered by a version tag or manually via Actions -> "Run workflow", it builds only the optimized Release APK from source (no debug APK built or released publicly) and publishes it as MoodTrack_<version>.apk.',
       code: `# Option A: Push a version tag from terminal
-git tag v1.0.6
-git push origin v1.0.6
+git tag v${version}
+git push origin v${version}
 
 # Option B: On GitHub -> Actions -> "Publish GitHub Release (MoodTrack)" -> Run workflow
-# Output asset: MoodTrack_v1.0.6.apk
+# Output asset: MoodTrack_v${version}.apk
 # Releases page: https://github.com/TheUnforgiven71/MoodTrack/releases`,
     },
   ];

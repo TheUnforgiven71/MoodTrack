@@ -91,6 +91,20 @@
     <string name="avg_by_activity">Humeur moyenne par Activité</string>
     <string name="avg_by_place">Humeur moyenne par Lieu</string>
     <string name="avg_by_people">Humeur moyenne par Entourage</string>
+    <string name="context_combos_title">Contextes combinés (Qui · Quoi · Où)</string>
+    <string name="context_compare_label">Comparaison automatique</string>
+    <string name="context_compare_custom">Comparaison personnalisée</string>
+    <string name="context_compare_reset">Réinitialiser</string>
+    <string name="context_compare_hint">Touchez un contexte ci-dessous pour le comparer au meilleur</string>
+    <string name="context_need_more">Enregistrez au moins 2 contextes distincts (qui, quoi, où) pour comparer vos combinaisons.</string>
+    <string name="context_show_all">Tout voir (%1$d)</string>
+    <string name="context_show_less">Réduire</string>
+    <string name="notes_correlations_title">Corrélations Notes &amp; Contextes (hors ligne)</string>
+    <string name="notes_recurring_empty">Vos mots-clés récurrents apparaîtront ici dès qu\'un thème reviendra dans au moins 2 notes.</string>
+    <string name="notes_add_more_hint">Ajoutez des notes lors de vos saisies pour relier vos mots-clés à vos contextes.</string>
+    <string name="notes_brightest_label">Note la plus positive</string>
+    <string name="notes_toughest_label">Note la plus difficile</string>
+    <string name="notes_often_with">Souvent avec : %1$s</string>
     <string name="no_data">Pas de données</string>
 
     <string name="history_title">Historique</string>
@@ -119,6 +133,8 @@
     <string name="select_time_title">Choisir l\'heure du rappel</string>
     <string name="btn_ok">Valider</string>
     <string name="test_notification">Tester le rappel d\'humeur quotidien</string>
+    <string name="test_streak_notification">Tester l\'alerte série (18h)</string>
+    <string name="test_weekly_backup_notification">Tester le rappel sauvegarde (7j)</string>
     <string name="exact_alarm_notice">Autorisez les alarmes exactes dans Android pour recevoir vos rappels même application fermée.</string>
     <string name="allow_exact_alarm">Autoriser</string>
 
@@ -157,6 +173,8 @@
     <string name="toast_imported">Sauvegarde restaurée avec succès !</string>
     <string name="toast_import_error">Fichier de sauvegarde invalide ou illisible</string>
     <string name="toast_exported">Sauvegarde exportée avec succès !</string>
+    <string name="toast_export_error">Impossible d\'enregistrer le fichier de sauvegarde</string>
+    <string name="toast_notif_permission_needed">La permission de notification est désactivée dans Android</string>
     <string name="toast_reset">Application réinitialisée</string>
     <string name="toast_reminder_added">Rappel programmé</string>
 
@@ -181,7 +199,7 @@
     <string name="privacy_hero_title">Aucune donnée ne quitte jamais votre appareil</string>
     <string name="privacy_hero_body">MoodTrack est conçu pour fonctionner intégralement hors ligne, sans compte, sans serveur et sans partage de données.</string>
     <string name="privacy_section1_title">Stockage 100 % local</string>
-    <string name="privacy_section1_body">Toutes vos entrées d\'humeur, notes personnelles, lieux, accompagnants, activités et préférences restent enregistrés uniquement sur votre appareil via la base locale SQLite Room et SharedPreferences.</string>
+    <string name="privacy_section1_body">Toutes vos entrées d\'humeur, notes personnelles, lieux, accompagnants, activités et préférences restent enregistrés uniquement sur votre appareil via la base locale SQLite Room et SharedPreferences, avec la sauvegarde cloud Android désactivée.</string>
     <string name="privacy_section2_title">Zéro connexion Internet requise</string>
     <string name="privacy_section2_body">MoodTrack ne demande aucune permission réseau Android (INTERNET supprimée). Aucune donnée n\'est envoyée vers un serveur, un cloud, une régie publicitaire ou un outil de télémétrie.</string>
     <string name="privacy_section3_title">Notifications et analyses sur l\'appareil</string>

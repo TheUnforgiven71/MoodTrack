@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Upload, CheckCircle2, Zap, Layers, Bell, HardDrive, RefreshCw } from 'lucide-react';
+import { INITIAL_APP_CONFIG } from '../../data/initialData';
 
 interface MigrationGuideProps {
   onCustomHtmlParsed?: (tags: string[]) => void;
 }
 
 export const MigrationGuide: React.FC<MigrationGuideProps> = ({ onCustomHtmlParsed }) => {
+  const version = INITIAL_APP_CONFIG.versionName;
   const [pastedHtml, setPastedHtml] = useState('');
   const [parseStatus, setParseStatus] = useState<string | null>(null);
 
@@ -47,7 +49,7 @@ export const MigrationGuide: React.FC<MigrationGuideProps> = ({ onCustomHtmlPars
       title: 'App Version Resolution',
       icon: <RefreshCw className="w-5 h-5 text-indigo-400" />,
       htmlWebView: 'Hardcoded static text (e.g. <span>Version 1.0</span>) in HTML, requiring manual edits on every release.',
-      nativeKotlin: 'Single source of truth in build.gradle.kts (versionName = "1.0.6"). Dynamically injected into BuildConfig.VERSION_NAME in Kotlin.',
+      nativeKotlin: `Single source of truth in build.gradle.kts (versionName = "${version}"). Dynamically injected into BuildConfig.VERSION_NAME in Kotlin.`,
     },
     {
       title: 'Storage & Data Integrity',
@@ -137,7 +139,7 @@ export const MigrationGuide: React.FC<MigrationGuideProps> = ({ onCustomHtmlPars
                 {/* Native Kotlin column */}
                 <div className="p-3 bg-indigo-950/30 rounded-xl border border-emerald-500/30">
                   <div className="text-[11px] font-semibold text-emerald-400 mb-1 flex items-center gap-1">
-                    <span>New v1.0.6: Native Kotlin + Compose</span>
+                    <span>New v{version}: Native Kotlin + Compose</span>
                   </div>
                   <p className="text-slate-300 leading-relaxed">{item.nativeKotlin}</p>
                 </div>

@@ -36,8 +36,8 @@ export interface NotificationSettings {
 export interface AppMetadataConfig {
   appName: string;
   packageName: string;
-  versionName: string; // "1.0.6"
-  versionCode: number; // 7
+  versionName: string; // "1.0.7"
+  versionCode: number; // 8
   buildType: 'debug' | 'release';
   author: string;
   minSdk: number;

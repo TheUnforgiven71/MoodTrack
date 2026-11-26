@@ -1,6 +1,6 @@
 import React from 'react';
 import { Language } from '../../../types';
-import { ArrowLeft, ShieldCheck, HardDrive, WifiOff, Bell, Download, Code2 } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, HardDrive, WifiOff, Bell, Download, Code2, Type, ExternalLink } from 'lucide-react';
 
 interface PrivacyPolicyScreenProps {
   lang: Language;
@@ -17,7 +17,7 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
           color: 'text-purple-600 dark:text-purple-400',
           bg: 'bg-purple-100 dark:bg-purple-900/40',
           title: 'Stockage 100 % local',
-          body: 'Toutes vos entrées d\'humeur, notes personnelles, lieux, accompagnants, activités et préférences restent enregistrés uniquement sur votre appareil (base locale SQLite Room et SharedPreferences sur Android).',
+          body: 'Toutes vos entrées d\'humeur, notes personnelles, lieux, accompagnants, activités et préférences restent enregistrés uniquement sur votre appareil (base locale SQLite Room et SharedPreferences sur Android, avec sauvegarde cloud Android désactivée).',
         },
         {
           icon: WifiOff,
@@ -54,7 +54,7 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
           color: 'text-purple-600 dark:text-purple-400',
           bg: 'bg-purple-100 dark:bg-purple-900/40',
           title: '100% Local Storage',
-          body: 'Every mood entry, personal note, custom mood, location, companion, activity, and reminder preference is stored exclusively on your device (local SQLite Room database and SharedPreferences on Android).',
+          body: 'Every mood entry, personal note, custom mood, location, companion, activity, and reminder preference is stored exclusively on your device (local SQLite Room database and SharedPreferences on Android, with OS cloud Auto Backup disabled).',
         },
         {
           icon: WifiOff,
@@ -75,7 +75,7 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
           color: 'text-blue-600 dark:text-blue-400',
           bg: 'bg-blue-100 dark:bg-blue-900/40',
           title: 'Manual Backups & Optional External Links',
-          body: 'Your data only leaves the app if you manually export a JSON or CSV backup file. External links in Credits (GitHub repository and font author pages) open in your system browser only when tapped and never transmit app data.',
+          body: 'Your data only leaves the app if you manually export a JSON or CSV backup file. External links (GitHub repository and font author pages) open in your system browser only when tapped and never transmit app data.',
         },
         {
           icon: Code2,
@@ -149,6 +149,50 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
             </div>
           );
         })}
+
+        {/* Bundled Font Credits */}
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+              <Type className="w-4 h-4" />
+            </div>
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+              {isFr ? 'Polices intégrées' : 'Bundled Fonts'}
+            </h3>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
+            <div>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Plus Jakarta Sans</span>
+              <span className="text-slate-400"> · Tokotype</span>
+            </div>
+            <a
+              href="https://fonts.google.com/specimen/Plus+Jakarta+Sans"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
+            >
+              <span>{isFr ? 'Voir la police' : 'View font'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/50">
+            <div>
+              <span className="font-semibold font-mono text-slate-700 dark:text-slate-200">JetBrains Mono</span>
+              <span className="text-slate-400"> · JetBrains</span>
+            </div>
+            <a
+              href="https://www.jetbrains.com/lp/mono/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-purple-600 dark:text-purple-400 font-medium inline-flex items-center gap-1 hover:underline"
+            >
+              <span>{isFr ? 'Voir la police' : 'View font'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Language, HtmlMoodEntry, MoodOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Filter, Smile, MapPin, Flame, Brain, Calendar, Radar, BarChart3, Sparkles } from 'lucide-react';
+import { Filter, Smile, MapPin, Flame, Brain, Calendar, Radar, BarChart3, Sparkles, GitCompare, MessageSquareText, RotateCcw } from 'lucide-react';
 import { DailyActivityHeatmap } from '../charts/DailyActivityHeatmap';
 import { MoodCalendarView } from '../charts/MoodCalendarView';
 import { MoodSpiderChart } from '../charts/MoodSpiderChart';
 import { generate7DayMoodSummary } from '../../../utils/moodSummary';
+import {
+  analyzeContextAndNoteCorrelations,
+  buildContextComparison,
+} from '../../../utils/contextCorrelations';
 
 interface DashboardScreenProps {
   lang: Language;
@@ -33,6 +37,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
   const [statsTab, setStatsTab] = useState<'radar' | 'bars'>('radar');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
+  const [selectedContrastKey, setSelectedContrastKey] = useState<string | null>(null);
+  const [showAllCombos, setShowAllCombos] = useState<boolean>(false);
 
   // Filter entries using local calendar boundaries
   const filteredEntries = useMemo(() => {
@@ -191,6 +197,26 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       peopleCorrelations: calcCorrelation('people'),
     };
   }, [filteredEntries]);
+
+  const contextAnalysis = useMemo(
+    () => analyzeContextAndNoteCorrelations(filteredEntries, lang),
+    [filteredEntries, lang]
+  );
+
+  const activeComparison = useMemo(() => {
+    const auto = contextAnalysis.autoComparison;
+    const combos = contextAnalysis.combos;
+    if (combos.length < 2) return auto;
+
+    const topCombo = auto ? auto.best : combos[0];
+    if (selectedContrastKey && selectedContrastKey !== topCombo.key) {
+      const target = combos.find((c) => c.key === selectedContrastKey);
+      if (target) {
+        return buildContextComparison(topCombo, target, lang, true);
+      }
+    }
+    return auto;
+  }, [contextAnalysis, selectedContrastKey, lang]);
 
   // Evolution Chart Data (By Day / By Week)
   const getWeekKey = (d: Date) => {
@@ -674,8 +700,237 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           )}
         </div>
 
+        {/* Combined Contexts (Who · What · Where) + Comparison */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <GitCompare className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+              <span>{t.contextCombosTitle}</span>
+            </h3>
+            {activeComparison?.isCustom && (
+              <button
+                type="button"
+                onClick={() => setSelectedContrastKey(null)}
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-600 dark:text-purple-400 hover:underline"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{t.contextCompareReset}</span>
+              </button>
+            )}
+          </div>
+
+          {contextAnalysis.combos.length < 2 ? (
+            <p className="text-[11px] text-slate-400">{t.contextNeedMore}</p>
+          ) : (
+            <div className="space-y-2.5">
+              {activeComparison && (
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/60 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                      {activeComparison.isCustom ? t.contextCompareCustom : t.contextCompareLabel}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                      Δ {(activeComparison.best.avgScore - activeComparison.contrast.avgScore).toFixed(1)} pts
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 font-medium">
+                    {activeComparison.sentence}
+                  </p>
+
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      {
+                        combo: activeComparison.best,
+                        wrapClass:
+                          'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/60',
+                        badgeClass:
+                          'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300',
+                      },
+                      {
+                        combo: activeComparison.contrast,
+                        wrapClass:
+                          activeComparison.contrast.avgScore < 5.5
+                            ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/60'
+                            : 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60',
+                        badgeClass:
+                          activeComparison.contrast.avgScore < 5.5
+                            ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                            : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300',
+                      },
+                    ].map(({ combo, wrapClass, badgeClass }) => (
+                      <div key={combo.key} className={`p-2.5 rounded-xl border ${wrapClass} space-y-1`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                            {[combo.people, combo.activity, combo.place].filter(Boolean).join(' · ')}
+                          </span>
+                          <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeClass}`}>
+                            {combo.avgScore.toFixed(1)}/10 · {combo.count}x
+                          </span>
+                        </div>
+                        {combo.notes.length > 0 && (
+                          <p className="text-[10px] italic text-slate-600 dark:text-slate-300 leading-snug">
+                            “{combo.notes[0]}”
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[10px] text-slate-400">{t.contextCompareHint}</p>
+
+              <div className="space-y-1.5">
+                {(showAllCombos ? contextAnalysis.combos : contextAnalysis.combos.slice(0, 5)).map((combo) => {
+                  const isBest = activeComparison?.best.key === combo.key;
+                  const isContrast = activeComparison?.contrast.key === combo.key;
+                  const barColor =
+                    combo.tone === 'positive'
+                      ? 'bg-emerald-500'
+                      : combo.tone === 'balanced'
+                      ? 'bg-blue-500'
+                      : 'bg-rose-500';
+                  return (
+                    <button
+                      key={combo.key}
+                      type="button"
+                      onClick={() => {
+                        if (!isBest) {
+                          setSelectedContrastKey((prev) => (prev === combo.key ? null : combo.key));
+                        }
+                      }}
+                      className={`w-full text-left p-2 rounded-xl border transition-all space-y-1 ${
+                        isContrast
+                          ? 'bg-purple-50/70 dark:bg-purple-950/30 border-purple-300 dark:border-purple-700'
+                          : 'bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-700/50 hover:border-purple-300 dark:hover:border-purple-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                        <span className="truncate font-semibold">
+                          {[combo.people, combo.activity, combo.place].filter(Boolean).join(' · ')}
+                        </span>
+                        <span className="font-mono shrink-0">
+                          {combo.avgScore.toFixed(1)}/10 ({combo.count}x)
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-200/70 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${barColor} rounded-full`}
+                          style={{ width: `${Math.min(100, Math.max(0, (combo.avgScore / 10) * 100))}%` }}
+                        />
+                      </div>
+                      {combo.notes.length > 0 && (
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 italic truncate">
+                          “{combo.notes[0]}”
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {contextAnalysis.combos.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCombos((v) => !v)}
+                  className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline"
+                >
+                  {showAllCombos
+                    ? t.contextShowLess
+                    : `${t.contextShowAll} (${contextAnalysis.combos.length})`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Notes & Context Correlations (100% Offline) */}
+        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+          <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <MessageSquareText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>{t.notesCorrelationsTitle}</span>
+          </h3>
+
+          {contextAnalysis.notedEntryCount === 0 ? (
+            <p className="text-[11px] text-slate-400">{t.notesAddMoreHint}</p>
+          ) : contextAnalysis.noteKeywords.length > 0 ? (
+            <div className="space-y-2">
+              {contextAnalysis.noteKeywords.map((kw) => {
+                const badgeClass =
+                  kw.tone === 'positive'
+                    ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                    : kw.tone === 'balanced'
+                    ? 'bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300'
+                    : 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300';
+                return (
+                  <div
+                    key={kw.normalizedWord}
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        “{kw.displayWord}”
+                      </span>
+                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${badgeClass}`}>
+                        {kw.avgScore.toFixed(1)}/10 · {kw.count}x
+                      </span>
+                    </div>
+                    {kw.topContextTags.length > 0 && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {t.notesOftenWith}: <span className="font-semibold text-slate-700 dark:text-slate-200">{kw.topContextTags.join(' · ')}</span>
+                      </p>
+                    )}
+                    {kw.sampleNote && (
+                      <p className="text-[10px] italic text-slate-500 dark:text-slate-400 truncate">
+                        “{kw.sampleNote}”
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {contextAnalysis.noteExtremes && (
+                <div className="grid grid-cols-1 gap-1.5">
+                  <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 space-y-0.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <span>{t.notesBrightestLabel}</span>
+                      <span className="font-mono">{contextAnalysis.noteExtremes.brightest.score}/10</span>
+                    </div>
+                    {contextAnalysis.noteExtremes.brightest.contextLabel && (
+                      <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                        {contextAnalysis.noteExtremes.brightest.contextLabel}
+                      </p>
+                    )}
+                    <p className="text-[11px] italic text-slate-600 dark:text-slate-300">
+                      “{contextAnalysis.noteExtremes.brightest.note}”
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 space-y-0.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      <span>{t.notesToughestLabel}</span>
+                      <span className="font-mono">{contextAnalysis.noteExtremes.toughest.score}/10</span>
+                    </div>
+                    {contextAnalysis.noteExtremes.toughest.contextLabel && (
+                      <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                        {contextAnalysis.noteExtremes.toughest.contextLabel}
+                      </p>
+                    )}
+                    <p className="text-[11px] italic text-slate-600 dark:text-slate-300">
+                      “{contextAnalysis.noteExtremes.toughest.note}”
+                    </p>
+                  </div>
+                </div>
+              )}
+              <p className="text-[10px] text-slate-400">{t.notesRecurringEmpty}</p>
+            </div>
+          )}
+        </div>
+
         {/* By Activity */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60">
           <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300">
             {t.avgByActivity}
           </h3>
