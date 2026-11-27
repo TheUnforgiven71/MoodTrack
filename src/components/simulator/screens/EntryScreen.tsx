@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Language, HtmlMoodEntry, MoodOption, TagOption } from '../../../types';
+import { Language, MoodEntry, MoodOption, TagOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
 import { Clock, Check } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
@@ -10,7 +10,7 @@ interface EntryScreenProps {
   places: TagOption[];
   people: TagOption[];
   activities: TagOption[];
-  onAddEntry: (entry: Omit<HtmlMoodEntry, 'id'>) => void;
+  onAddEntry: (entry: Omit<MoodEntry, 'id'>) => void;
   onShowToast: (msg: string) => void;
 }
 

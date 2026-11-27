@@ -14,7 +14,7 @@ export interface TagOption {
   icon: string;
 }
 
-export interface HtmlMoodEntry {
+export interface MoodEntry {
   id: number;
   date: string; // ISO string
   score: number; // 1 to 10

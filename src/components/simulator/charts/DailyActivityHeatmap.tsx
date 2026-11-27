@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import * as d3 from 'd3';
-import { HtmlMoodEntry, Language } from '../../../types';
+import { MoodEntry, Language } from '../../../types';
 import { I18N } from '../../../data/initialData';
 
 interface DailyActivityHeatmapProps {
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   lang: Language;
 }
 

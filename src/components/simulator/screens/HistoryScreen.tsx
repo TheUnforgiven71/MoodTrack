@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { Language, HtmlMoodEntry, MoodOption, TagOption } from '../../../types';
+import React, { useMemo, useState } from 'react';
+import { Language, MoodEntry, MoodOption, TagOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Trash2, Calendar, History } from 'lucide-react';
+import { Trash2, Calendar, History, ArrowUp, ArrowDown, ArrowRight } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
 
 interface HistoryScreenProps {
   lang: Language;
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   moods: MoodOption[];
   places: TagOption[];
   people: TagOption[];
@@ -28,9 +28,49 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const t = I18N[lang];
   const [grouping, setGrouping] = useState<'all' | 'day' | 'week'>('all');
 
-  const sorted = [...entries].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  const entryMillisMap = useMemo(() => {
+    const map = new Map<number, number>();
+    entries.forEach((e) => {
+      const ms = Date.parse(e.date);
+      map.set(e.id, Number.isFinite(ms) ? ms : e.id);
+    });
+    return map;
+  }, [entries]);
+
+  const sorted = useMemo(
+    () =>
+      [...entries].sort((a, b) => {
+        const ta = entryMillisMap.get(a.id) ?? a.id;
+        const tb = entryMillisMap.get(b.id) ?? b.id;
+        return tb - ta || b.id - a.id;
+      }),
+    [entries, entryMillisMap]
   );
+
+  const entryTrends = useMemo(() => {
+    const chronoAsc = [...entries].sort((a, b) => {
+      const ta = entryMillisMap.get(a.id) ?? a.id;
+      const tb = entryMillisMap.get(b.id) ?? b.id;
+      return ta - tb || a.id - b.id;
+    });
+
+    const map = new Map<
+      number,
+      { direction: 'up' | 'down' | 'stable'; prevAvg: number; count: number }
+    >();
+
+    chronoAsc.forEach((entry, idx) => {
+      if (idx === 0) return;
+      const prev = chronoAsc.slice(Math.max(0, idx - 3), idx);
+      const prevAvg = prev.reduce((sum, item) => sum + item.score, 0) / prev.length;
+      const diff = entry.score - prevAvg;
+      const direction: 'up' | 'down' | 'stable' =
+        diff >= 0.5 ? 'up' : diff <= -0.5 ? 'down' : 'stable';
+      map.set(entry.id, { direction, prevAvg, count: prev.length });
+    });
+
+    return map;
+  }, [entries, entryMillisMap]);
 
   const handleDelete = (id: number) => {
     onDeleteEntry(id);
@@ -50,13 +90,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     return `W${weekNum} ${date.getFullYear()}`;
   };
 
-  const renderCard = (entry: HtmlMoodEntry) => {
+  const renderCard = (entry: MoodEntry) => {
     const moodObj = moods.find((m) => m.score === entry.score) || {
       emoji: '😐',
       label: `Score: ${entry.score}`,
       score: entry.score,
     };
-    const dateObj = new Date(entry.date);
+    const eventMs = entryMillisMap.get(entry.id) ?? entry.id;
+    const dateObj = new Date(eventMs);
     const formattedDate = dateObj.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
       weekday: 'short',
       day: 'numeric',
@@ -67,7 +108,13 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       minute: '2-digit',
     });
 
-    const isCustomTime = Math.abs(dateObj.getTime() - entry.id) > 60000;
+    const isCustomTime = Math.abs(eventMs - entry.id) > 60000;
+    const trend = entryTrends.get(entry.id);
+    const trendTooltip = trend
+      ? lang === 'fr'
+        ? `Score ${entry.score}/10 vs moy. ${trend.count} préc. (${trend.prevAvg.toFixed(1)}/10)`
+        : `Score ${entry.score}/10 vs last ${trend.count} avg (${trend.prevAvg.toFixed(1)}/10)`
+      : undefined;
 
     return (
       <div
@@ -75,11 +122,28 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 flex items-start justify-between gap-3"
       >
         <div className="flex items-start gap-3">
-          <div className="text-2xl p-2 rounded-2xl bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center min-w-[48px] select-none">
-            <span>{moodObj.emoji}</span>
-            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-              {entry.score}/10
-            </span>
+          <div className="flex flex-col items-center gap-1.5 shrink-0 select-none">
+            <div className="text-2xl p-2 rounded-2xl bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center min-w-[48px]">
+              <span>{moodObj.emoji}</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                {entry.score}/10
+              </span>
+            </div>
+            {trend && (
+              <div
+                title={trendTooltip}
+                aria-label={trendTooltip}
+                className="min-w-[48px] py-1 px-2 rounded-xl bg-slate-50 dark:bg-slate-900 flex items-center justify-center"
+              >
+                {trend.direction === 'up' ? (
+                  <ArrowUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : trend.direction === 'down' ? (
+                  <ArrowDown className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                ) : (
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -139,10 +203,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   };
 
   // Grouped entries if day or week
-  const groups: Record<string, HtmlMoodEntry[]> = {};
-  if (grouping !== 'all') {
+  const groups = useMemo(() => {
+    const result: Record<string, MoodEntry[]> = {};
+    if (grouping === 'all') return result;
     sorted.forEach((e) => {
-      const d = new Date(e.date);
+      const d = new Date(entryMillisMap.get(e.id) ?? e.id);
       const key =
         grouping === 'day'
           ? d.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
@@ -151,10 +216,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               month: 'long',
             })
           : getWeekKey(d);
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(e);
+      if (!result[key]) result[key] = [];
+      result[key].push(e);
     });
-  }
+    return result;
+  }, [sorted, entryMillisMap, grouping, lang]);
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-24 text-slate-800 dark:text-slate-100">

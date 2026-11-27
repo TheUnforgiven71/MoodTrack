@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Language, LanguagePreference, ThemeMode, HtmlMoodEntry, MoodOption, TagOption, NotificationSettings, AppMetadataConfig } from '../../../types';
+import { Language, LanguagePreference, ThemeMode, MoodEntry, MoodOption, TagOption, NotificationSettings, AppMetadataConfig } from '../../../types';
 import { I18N } from '../../../data/initialData';
 import { Bell, Clock, FileCode, FileSpreadsheet, Upload, Trash2, Plus, Code2, Globe, Moon, Sun, Github, ShieldAlert, Info } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
@@ -12,7 +12,7 @@ interface SettingsScreenProps {
   resolvedDark: boolean;
   onSetThemeMode: (theme: ThemeMode) => void;
   appConfig: AppMetadataConfig;
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   moods: MoodOption[];
   places: TagOption[];
   people: TagOption[];
@@ -23,7 +23,7 @@ interface SettingsScreenProps {
   onTriggerTestStreakNotification: () => void;
   onTriggerTestWeeklyBackupNotification: () => void;
   onOpenPrivacyPolicy: () => void;
-  onImportData: (data: { entries?: HtmlMoodEntry[]; moods?: MoodOption[]; places?: TagOption[]; people?: TagOption[]; activities?: TagOption[] }) => void;
+  onImportData: (data: { entries?: MoodEntry[]; moods?: MoodOption[]; places?: TagOption[]; people?: TagOption[]; activities?: TagOption[] }) => void;
   onResetAll: () => void;
   onShowToast: (msg: string) => void;
   onViewCode: (filePath?: string) => void;
@@ -181,7 +181,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           };
 
           const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-          const newEntries: HtmlMoodEntry[] = [];
+          const newEntries: MoodEntry[] = [];
           // Skip header
           for (let i = 1; i < lines.length; i++) {
             const parts = parseCsvLine(lines[i]);

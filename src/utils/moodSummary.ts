@@ -1,4 +1,4 @@
-import { HtmlMoodEntry, Language } from '../types';
+import { MoodEntry, Language } from '../types';
 
 export interface MoodSummaryResult {
   sentence: string;
@@ -19,7 +19,7 @@ function fmt(n: number): string {
 }
 
 export function generate7DayMoodSummary(
-  entries: HtmlMoodEntry[],
+  entries: MoodEntry[],
   lang: Language,
   nowMs: number = Date.now()
 ): MoodSummaryResult {

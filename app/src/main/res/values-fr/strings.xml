@@ -68,6 +68,8 @@
     <string name="spider_top_axis">Meilleur axe</string>
     <string name="stats_tab_radar">Radar &amp; Activité</string>
     <string name="stats_tab_bars">Diagrammes</string>
+    <string name="stats_tab_calendar">Calendrier</string>
+    <string name="stats_tab_predictions">Prédictions</string>
     <string name="summary_7d_title">Aperçu sur 7 jours</string>
     <string name="summary_locale">fr</string>
     <string name="calendar_title">Calendrier mensuel</string>
@@ -105,6 +107,38 @@
     <string name="notes_brightest_label">Note la plus positive</string>
     <string name="notes_toughest_label">Note la plus difficile</string>
     <string name="notes_often_with">Souvent avec : %1$s</string>
+    <string name="correlations_mode_absolute">Absolu</string>
+    <string name="correlations_mode_weighted">Pondéré</string>
+    <string name="correlations_mode_hint_absolute">Moyennes arithmétiques pures — chaque saisie a le même poids.</string>
+    <string name="correlations_mode_hint_weighted">Pondère score, fréquence et récence pour éviter qu\'un cas isolé éclipse vos habitudes récentes.</string>
+    <string name="correlations_weighted_baseline">Base pondérée : %1$s/10 (brut %2$s/10)</string>
+    <string name="correlations_raw_short">brut</string>
+    <string name="correlations_weighted_compare_label">Comparaison pondérée auto</string>
+    <string name="correlations_weighted_compare_custom">Comparaison pondérée perso</string>
+    <string name="correlations_learn_more">En savoir plus</string>
+    <string name="correlations_hide_info">Masquer</string>
+    <string name="correlations_info_title">Absolu vs Pondéré — Comment ça marche</string>
+    <string name="correlations_info_abs_title">Absolu</string>
+    <string name="correlations_info_abs_body">Moyenne arithmétique pure où chaque saisie a le même poids. Un moment isolé à 10/10 ou 1/10 peut passer 1er ou dernier même s\'il n\'est arrivé qu\'une seule fois.</string>
+    <string name="correlations_info_wgt_title">Pondéré</string>
+    <string name="correlations_info_wgt_body">Combine la note, la fréquence d\'apparition et la récence (les jours récents pèsent plus lourd). Les pics isolés restent proches de votre moyenne de base, mettant en avant vos habitudes et tendances récentes.</string>
+    <string name="correlations_info_example">Exemple : une seule saisie à 1/10 pèse moins dans le classement qu\'une situation à 3.8/10 vécue 12 fois cette semaine.</string>
+    <string name="predictions_title">Prédictions</string>
+    <string name="predictions_subtitle">7 prochains jours · selon votre historique qui, où, quoi</string>
+    <string name="predictions_offline_badge">7j hors ligne</string>
+    <string name="predictions_need_more">Enregistrez au moins 5 saisies sur différents jours et contextes (qui, où, quoi) pour débloquer les prédictions hors ligne.</string>
+    <string name="predictions_entries_progress">%1$d/5 saisies</string>
+    <string name="predictions_strip_label">Tendance des 7 prochains jours</string>
+    <string name="predictions_watch_header">Jours à surveiller</string>
+    <string name="predictions_steady_title">Semaine plutôt sereine</string>
+    <string name="predictions_steady_body">Aucun schéma récurrent de baisse d\'humeur détecté pour les 7 prochains jours.</string>
+    <string name="predictions_conf_low">Confiance faible</string>
+    <string name="predictions_conf_med">Confiance moyenne</string>
+    <string name="predictions_conf_high">Confiance élevée</string>
+    <string name="predictions_drivers_label">Contextes déclencheurs récurrents</string>
+    <string name="predictions_helps_most">Point d\'appui : %1$s</string>
+    <string name="predictions_day_nodata">Pas encore assez de saisies ce jour de la semaine.</string>
+    <string name="predictions_day_steady">Habituellement stable (%1$s/10 sur %2$d saisie(s)).</string>
     <string name="no_data">Pas de données</string>
 
     <string name="history_title">Historique</string>
@@ -114,6 +148,9 @@
     <string name="hist_group_week">Semaine</string>
     <string name="avg_prefix">Moy: %1$s/10</string>
     <string name="delete_entry">Supprimer l\'entrée</string>
+    <string name="trend_up">Tendance à la hausse par rapport aux dernières saisies</string>
+    <string name="trend_down">Tendance à la baisse par rapport aux dernières saisies</string>
+    <string name="trend_stable">Tendance stable par rapport aux dernières saisies</string>
 
     <string name="language_label">Langue</string>
     <string name="lang_system">Auto (Android)</string>

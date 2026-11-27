@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { EntryScreen } from './screens/EntryScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -9,7 +9,7 @@ import {
   Language,
   LanguagePreference,
   ThemeMode,
-  HtmlMoodEntry,
+  MoodEntry,
   MoodOption,
   TagOption,
   NotificationSettings,
@@ -20,7 +20,7 @@ import { I18N } from '../../data/initialData';
 import { Plus, BarChart3, Clock, Settings, Wifi, Battery, Bell, CheckCircle2 } from 'lucide-react';
 
 interface AndroidDeviceProps {
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   appConfig: AppMetadataConfig;
   settings: NotificationSettings;
   lang: Language;
@@ -33,11 +33,11 @@ interface AndroidDeviceProps {
   places: TagOption[];
   people: TagOption[];
   activities: TagOption[];
-  onAddEntry: (entry: Omit<HtmlMoodEntry, 'id'>) => void;
+  onAddEntry: (entry: Omit<MoodEntry, 'id'>) => void;
   onDeleteEntry: (id: number) => void;
   onUpdateSettings: (settings: NotificationSettings) => void;
   onImportData: (data: {
-    entries?: HtmlMoodEntry[];
+    entries?: MoodEntry[];
     moods?: MoodOption[];
     places?: TagOption[];
     people?: TagOption[];
@@ -52,6 +52,18 @@ interface AndroidDeviceProps {
 }
 
 export type TabType = 'entry' | 'dashboard' | 'history' | 'settings';
+
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dateKeyToUtcDayNumber(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
 
 export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
   entries,
@@ -83,10 +95,50 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
   const [currentTimeStr, setCurrentTimeStr] = useState<string>('12:00');
   const [activeNotification, setActiveNotification] = useState<SimulatedNotification | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [viewSourceMode, setViewSourceMode] = useState<'compose' | 'html_raw'>('compose');
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState<boolean>(false);
 
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { currentStreak, maxStreak } = useMemo(() => {
+    const uniqueSet = new Set<string>();
+    entries.forEach((e) => {
+      const d = new Date(e.date);
+      if (!Number.isNaN(d.getTime())) {
+        uniqueSet.add(toLocalDateKey(d));
+      }
+    });
+    const uniqueDates = [...uniqueSet].sort();
+    let best = 0;
+    let temp = 0;
+
+    for (let i = 0; i < uniqueDates.length; i++) {
+      if (i === 0) {
+        temp = 1;
+      } else {
+        const diff = dateKeyToUtcDayNumber(uniqueDates[i]) - dateKeyToUtcDayNumber(uniqueDates[i - 1]);
+        temp = diff === 1 ? temp + 1 : 1;
+      }
+      if (temp > best) best = temp;
+    }
+
+    const now = new Date();
+    const todayStr = toLocalDateKey(now);
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayStr = toLocalDateKey(yesterday);
+
+    let current = 0;
+    if (uniqueSet.has(todayStr) || uniqueSet.has(yesterdayStr)) {
+      const cursor = uniqueSet.has(todayStr)
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        : yesterday;
+      while (uniqueSet.has(toLocalDateKey(cursor))) {
+        current++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+    }
+
+    return { currentStreak: current, maxStreak: best };
+  }, [entries]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -200,30 +252,6 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
 
   return (
     <div className="relative mx-auto flex flex-col items-center">
-      {/* Source View Switcher above the Phone Frame */}
-      <div className="mb-3 flex items-center p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs font-medium">
-        <button
-          onClick={() => setViewSourceMode('compose')}
-          className={`px-3 py-1.5 rounded-lg transition-all ${
-            viewSourceMode === 'compose'
-              ? 'bg-purple-600 text-white font-semibold shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          📱 Native Jetpack Compose (Kotlin v{appConfig.versionName})
-        </button>
-        <button
-          onClick={() => setViewSourceMode('html_raw')}
-          className={`px-3 py-1.5 rounded-lg transition-all ${
-            viewSourceMode === 'html_raw'
-              ? 'bg-purple-600 text-white font-semibold shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          🌐 HTML WebView Preview
-        </button>
-      </div>
-
       {/* Device Frame */}
       <div
         className={`relative w-[370px] sm:w-[390px] h-[780px] sm:h-[820px] bg-slate-950 rounded-[48px] p-3 shadow-2xl shadow-purple-950/40 ring-1 ring-slate-800 border-4 border-slate-800 flex flex-col select-none overflow-hidden ${
@@ -247,21 +275,39 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
             </div>
           </div>
 
-          {/* App Top Header — custom icon, NO language toggle */}
-          <header className="px-5 py-3 flex items-center space-x-3 border-b border-purple-100 dark:border-slate-800 select-none bg-[#FEF7FF] dark:bg-slate-900">
-            <img
-              src="/android-res/drawable/app_icon.png"
-              alt="MoodTrack"
-              className="w-8 h-8 rounded-full object-cover shadow-sm select-none shrink-0"
-            />
-            <div className="min-w-0">
-              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                MoodTrack
-              </h1>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                {t.appSubtitle}
-              </p>
+          {/* App Top Header — custom icon, NO language toggle, responsive streak badge in Stats */}
+          <header className="px-4 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-2 border-b border-purple-100 dark:border-slate-800 select-none bg-[#FEF7FF] dark:bg-slate-900">
+            <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
+              <img
+                src="/android-res/drawable/app_icon.png"
+                alt="MoodTrack"
+                className="w-8 h-8 rounded-full object-cover shadow-sm select-none shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                  MoodTrack
+                </h1>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t.appSubtitle}
+                </p>
+              </div>
             </div>
+
+            {activeTab === 'dashboard' && (
+              <div
+                title={`${currentStreak} ${t.daysInARow} · ${t.record} : ${maxStreak}`}
+                aria-label={`${currentStreak} ${t.daysInARow} · ${t.record} : ${maxStreak}`}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 dark:bg-amber-500/20 border border-amber-400/40 dark:border-amber-500/35 text-amber-700 dark:text-amber-300"
+              >
+                <span className="text-xs leading-none">🔥</span>
+                <span className="text-[11px] font-extrabold font-mono leading-none">
+                  {currentStreak}{lang === 'fr' ? 'j' : 'd'}
+                </span>
+                <span className="hidden sm:inline text-[10px] font-semibold text-amber-600/85 dark:text-amber-300/85 leading-none">
+                  · {lang === 'fr' ? 'Rec' : 'Best'} {maxStreak}
+                </span>
+              </div>
+            )}
           </header>
 
           {/* Heads-up Simulated Notification Shade */}
@@ -281,15 +327,7 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
 
           {/* Screen Content Container */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden">
-            {viewSourceMode === 'html_raw' ? (
-              <iframe
-                src="/assets/aistudio/index_f33d7500.html"
-                title="MoodTrack HTML WebView Preview"
-                className="w-full h-full border-0"
-              />
-            ) : (
-              <>
-                {activeTab === 'entry' && (
+            {activeTab === 'entry' && (
                   <EntryScreen
                     lang={lang}
                     moods={moods}
@@ -350,11 +388,9 @@ export const AndroidDevice: React.FC<AndroidDeviceProps> = ({
                     onViewCode={onViewCode}
                     onAddCustomMood={onAddCustomMood}
                     onRemoveCustomMood={onRemoveCustomMood}
-                    onAddCustomTag={onAddCustomTag}
-                    onRemoveCustomTag={onRemoveCustomTag}
-                  />
-                )}
-              </>
+                onAddCustomTag={onAddCustomTag}
+                onRemoveCustomTag={onRemoveCustomTag}
+              />
             )}
           </div>
 

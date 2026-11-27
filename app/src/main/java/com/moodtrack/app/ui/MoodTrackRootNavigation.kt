@@ -1,7 +1,9 @@
 package com.moodtrack.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +24,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -36,12 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.moodtrack.app.MoodTrackApp
 import com.moodtrack.app.R
 import com.moodtrack.app.data.MoodEntry
@@ -55,6 +62,9 @@ import com.moodtrack.app.ui.screens.PrivacyPolicyScreen
 import com.moodtrack.app.ui.screens.SettingsScreen
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 enum class MoodTrackTab {
@@ -136,6 +146,36 @@ fun MoodTrackRootNavigation(
     val importedMsg = stringResource(R.string.toast_imported)
     val resetMsg = stringResource(R.string.toast_reset)
 
+    val zone = remember { ZoneId.systemDefault() }
+    val (currentStreak, maxStreak) = remember(entries, zone) {
+        val uniqueDays = entries.mapNotNull { entry ->
+            runCatching { Instant.parse(entry.date).atZone(zone).toLocalDate() }.getOrNull()
+        }.distinct().sorted()
+        if (uniqueDays.isEmpty()) {
+            0 to 0
+        } else {
+            var best = 1
+            var temp = 1
+            for (i in 1 until uniqueDays.size) {
+                val diff = ChronoUnit.DAYS.between(uniqueDays[i - 1], uniqueDays[i])
+                temp = if (diff == 1L) temp + 1 else 1
+                if (temp > best) best = temp
+            }
+            val today = LocalDate.now(zone)
+            val yesterday = today.minusDays(1)
+            var current = 0
+            if (uniqueDays.contains(today) || uniqueDays.contains(yesterday)) {
+                var cursor = if (uniqueDays.contains(today)) today else yesterday
+                while (uniqueDays.contains(cursor)) {
+                    current++
+                    cursor = cursor.minusDays(1)
+                }
+            }
+            current to best
+        }
+    }
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -155,17 +195,54 @@ fun MoodTrackRootNavigation(
                                 .clip(RoundedCornerShape(10.dp))
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = stringResource(R.string.app_subtitle),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                },
+                actions = {
+                    if (selectedTab == MoodTrackTab.STATS) {
+                        val unit = if (isFrench) "j" else "d"
+                        val badgeText = when {
+                            screenWidthDp >= 520 ->
+                                "$currentStreak ${stringResource(R.string.days_in_a_row)} · ${stringResource(R.string.record_label, maxStreak)}"
+                            screenWidthDp >= 380 ->
+                                "$currentStreak$unit · ${if (isFrench) "Rec" else "Best"} $maxStreak"
+                            else -> "$currentStreak$unit"
+                        }
+                        Surface(
+                            modifier = Modifier.padding(end = 12.dp),
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(text = "🔥", fontSize = 12.sp)
+                                Text(
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFD97706),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

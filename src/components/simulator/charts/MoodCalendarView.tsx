@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
-import { HtmlMoodEntry, Language, MoodOption } from '../../../types';
+import { MoodEntry, Language, MoodOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
 
 interface MoodCalendarViewProps {
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   moods: MoodOption[];
   lang: Language;
 }
@@ -115,7 +115,7 @@ export const MoodCalendarView: React.FC<MoodCalendarViewProps> = ({ entries, moo
 
   // Group all entries by local YYYY-MM-DD and compute primary mood + individual entries
   const dayMap = useMemo(() => {
-    const grouped: Record<string, { entry: HtmlMoodEntry; dateObj: Date; time: number }[]> = {};
+    const grouped: Record<string, { entry: MoodEntry; dateObj: Date; time: number }[]> = {};
 
     entries.forEach((e) => {
       const d = new Date(e.date);

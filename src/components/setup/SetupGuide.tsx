@@ -22,7 +22,7 @@ export const SetupGuide: React.FC = () => {
       step: '01',
       title: `Download the Public-Safe Android Package (v${version})`,
       description:
-        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions, allowBackup disabled), Monthly Mood Calendar, Radar & 24h Heatmap analytics, Combined Contexts (Who · What · Where) & Notes correlations, 7-day summary, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy with font credits, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
+        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions, allowBackup disabled), 5 dedicated Stats tabs (Radar & 24h Heatmap, Bar Charts, Calendar, 7-day Predictions, Correlations & Insights), Weighted (Bayesian + recency decay) vs Absolute correlations with Learn More guide, header Streak badge, History 3-entry trend arrows, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
       action: (
         <button
           onClick={handleDownload}

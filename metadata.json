@@ -1,6 +1,6 @@
 {
   "name": "MoodTrack Native Android (Kotlin & Jetpack Compose)",
-  "description": "Native Android Kotlin conversion for MoodTrack v1.0.7 — 100% offline mood tracker with monthly mood calendar, radar & heatmap analytics, offline combined context & notes correlations, bundled fonts, and interactive device simulator.",
+  "description": "MoodTrack v1.0.8 (Kotlin & Jetpack Compose) — 100% offline Android mood tracker with weighted vs absolute context correlations, offline 7-day mood predictions, dedicated stats tabs, history trend indicators, and interactive device simulator.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
@@ -60,6 +64,10 @@ private enum class HistoryGrouping {
     ALL, DAY, WEEK
 }
 
+private enum class EntryTrendDirection {
+    UP, DOWN, STABLE
+}
+
 @Composable
 fun HistoryScreen(
     entries: List<MoodEntry>,
@@ -84,21 +92,48 @@ fun HistoryScreen(
         DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale)
     }
 
-    val sortedEntries = remember(entries) {
-        entries.sortedByDescending {
-            runCatching { Instant.parse(it.date).toEpochMilli() }.getOrDefault(it.id)
+    val entryMillisMap = remember(entries) {
+        entries.associate { entry ->
+            val ms = runCatching { Instant.parse(entry.date).toEpochMilli() }.getOrDefault(entry.id)
+            entry.id to ms
         }
     }
 
-    val groupedEntries: Map<String, List<MoodEntry>> = remember(sortedEntries, grouping, locale) {
+    val sortedEntries = remember(entries, entryMillisMap) {
+        entries.sortedWith(
+            compareByDescending<MoodEntry> { entryMillisMap[it.id] ?: it.id }
+                .thenByDescending { it.id }
+        )
+    }
+
+    val entryTrends = remember(entries, entryMillisMap) {
+        val chronoAsc = entries.sortedWith(
+            compareBy<MoodEntry> { entryMillisMap[it.id] ?: it.id }
+                .thenBy { it.id }
+        )
+        val map = mutableMapOf<Long, EntryTrendDirection>()
+        for (idx in 1 until chronoAsc.size) {
+            val fromIdx = (idx - 3).coerceAtLeast(0)
+            val prevAvg = chronoAsc.subList(fromIdx, idx).map { it.score }.average()
+            val diff = chronoAsc[idx].score - prevAvg
+            map[chronoAsc[idx].id] = when {
+                diff >= 0.5 -> EntryTrendDirection.UP
+                diff <= -0.5 -> EntryTrendDirection.DOWN
+                else -> EntryTrendDirection.STABLE
+            }
+        }
+        map
+    }
+
+    val groupedEntries: Map<String, List<MoodEntry>> = remember(sortedEntries, entryMillisMap, grouping, locale) {
         if (grouping == HistoryGrouping.ALL) {
             emptyMap()
         } else {
             val result = linkedMapOf<String, MutableList<MoodEntry>>()
             val wf = WeekFields.ISO
             sortedEntries.forEach { entry ->
-                val zdt = runCatching { Instant.parse(entry.date).atZone(zone) }
-                    .getOrElse { Instant.ofEpochMilli(entry.id).atZone(zone) }
+                val ms = entryMillisMap[entry.id] ?: entry.id
+                val zdt = Instant.ofEpochMilli(ms).atZone(zone)
                 val key = if (grouping == HistoryGrouping.DAY) {
                     zdt.format(dayGroupFormatter).replaceFirstChar { it.titlecase(locale) }
                 } else {
@@ -183,6 +218,8 @@ fun HistoryScreen(
                 items(sortedEntries, key = { it.id }) { entry ->
                     HistoryEntryCard(
                         entry = entry,
+                        eventMillis = entryMillisMap[entry.id] ?: entry.id,
+                        trendDirection = entryTrends[entry.id],
                         moods = moods,
                         places = places,
                         peopleOptions = peopleOptions,
@@ -239,6 +276,8 @@ fun HistoryScreen(
                     items(groupList, key = { "${groupKey}_${it.id}" }) { entry ->
                         HistoryEntryCard(
                             entry = entry,
+                            eventMillis = entryMillisMap[entry.id] ?: entry.id,
+                            trendDirection = entryTrends[entry.id],
                             moods = moods,
                             places = places,
                             peopleOptions = peopleOptions,
@@ -258,6 +297,8 @@ fun HistoryScreen(
 @Composable
 private fun HistoryEntryCard(
     entry: MoodEntry,
+    eventMillis: Long,
+    trendDirection: EntryTrendDirection?,
     moods: List<CustomMoodItem>,
     places: List<CustomTagItem>,
     peopleOptions: List<CustomTagItem>,
@@ -269,15 +310,12 @@ private fun HistoryEntryCard(
     val moodObj = moods.find { it.score == entry.score }
     val emoji = moodObj?.emoji ?: "🙂"
     val moodLabel = moodObj?.label ?: "Score: ${entry.score}"
-    val eventMillis = remember(entry.date, entry.id) {
-        runCatching { Instant.parse(entry.date).toEpochMilli() }.getOrDefault(entry.id)
-    }
     val isCustomTime = remember(eventMillis, entry.id) {
         abs(eventMillis - entry.id) > 60_000L
     }
-    val formattedDate = runCatching {
+    val formattedDate = remember(eventMillis, zone, dateFormatter) {
         Instant.ofEpochMilli(eventMillis).atZone(zone).format(dateFormatter)
-    }.getOrElse { entry.date }
+    }
 
     val placeIcon = places.find { it.label == entry.place }?.icon?.let { resolveTagIcon(it) }
     val peopleIcon = peopleOptions.find { it.label == entry.people }?.icon?.let { resolveTagIcon(it) }
@@ -299,21 +337,52 @@ private fun HistoryEntryCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.Top
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.widthIn(min = 52.dp)
                     ) {
-                        Text(text = emoji, fontSize = 24.sp)
-                        Text(
-                            text = "${entry.score}/10",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(text = emoji, fontSize = 24.sp)
+                            Text(
+                                text = "${entry.score}/10",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (trendDirection != null) {
+                        val (trendFg, trendIcon, trendDescRes) = when (trendDirection) {
+                            EntryTrendDirection.UP -> Triple(Color(0xFF059669), Icons.Default.ArrowUpward, R.string.trend_up)
+                            EntryTrendDirection.DOWN -> Triple(Color(0xFFE11D48), Icons.Default.ArrowDownward, R.string.trend_down)
+                            EntryTrendDirection.STABLE -> Triple(MaterialTheme.colorScheme.onSurfaceVariant, Icons.AutoMirrored.Filled.ArrowForward, R.string.trend_stable)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.widthIn(min = 52.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = trendIcon,
+                                    contentDescription = stringResource(trendDescRes),
+                                    tint = trendFg,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
                 }
 

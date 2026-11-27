@@ -1,4 +1,4 @@
-import { Language, MoodOption, TagOption, HtmlMoodEntry, NotificationSettings, AppMetadataConfig } from '../types';
+import { Language, MoodOption, TagOption, MoodEntry, NotificationSettings, AppMetadataConfig } from '../types';
 
 export const I18N = {
   fr: {
@@ -106,6 +106,8 @@ export const I18N = {
     spiderTopAxis: "Meilleur axe",
     statsTabRadar: "Radar & Activité",
     statsTabBars: "Diagrammes",
+    statsTabCalendar: "Calendrier",
+    statsTabPredictions: "Prédictions",
     summary7dTitle: "Aperçu sur 7 jours",
     languageLabel: "Langue",
     themeLabel: "Thème",
@@ -141,6 +143,38 @@ export const I18N = {
     notesBrightestLabel: "Note la plus positive",
     notesToughestLabel: "Note la plus difficile",
     notesOftenWith: "Souvent avec",
+    correlationsModeAbsolute: "Absolu",
+    correlationsModeWeighted: "Pondéré",
+    correlationsModeHintAbsolute: "Moyennes arithmétiques pures — chaque saisie a le même poids.",
+    correlationsModeHintWeighted: "Pondère score, fréquence et récence pour éviter qu'un cas isolé éclipse vos habitudes récentes.",
+    correlationsWeightedBaseline: "Base pondérée",
+    correlationsRawShort: "brut",
+    correlationsWeightedCompareLabel: "Comparaison pondérée auto",
+    correlationsWeightedCompareCustom: "Comparaison pondérée perso",
+    correlationsLearnMore: "En savoir plus",
+    correlationsHideInfo: "Masquer",
+    correlationsInfoTitle: "Absolu vs Pondéré — Comment ça marche",
+    correlationsInfoAbsTitle: "Absolu",
+    correlationsInfoAbsBody: "Moyenne arithmétique pure où chaque saisie a le même poids. Un moment isolé à 10/10 ou 1/10 peut passer 1er ou dernier même s'il n'est arrivé qu'une seule fois.",
+    correlationsInfoWgtTitle: "Pondéré",
+    correlationsInfoWgtBody: "Combine la note, la fréquence d'apparition et la récence (les jours récents pèsent plus lourd). Les pics isolés restent proches de votre moyenne de base, mettant en avant vos habitudes et tendances récentes.",
+    correlationsInfoExample: "Exemple : une seule saisie à 1/10 pèse moins dans le classement qu'une situation à 3.8/10 vécue 12 fois cette semaine.",
+    predictionsTitle: "Prédictions",
+    predictionsSubtitle: "7 prochains jours · selon votre historique qui, où, quoi",
+    predictionsOfflineBadge: "7j hors ligne",
+    predictionsNeedMore: "Enregistrez au moins 5 saisies sur différents jours et contextes (qui, où, quoi) pour débloquer les prédictions hors ligne.",
+    predictionsLoggedShort: "saisies",
+    predictionsStripLabel: "Tendance des 7 prochains jours",
+    predictionsWatchHeader: "Jours à surveiller",
+    predictionsSteadyTitle: "Semaine plutôt sereine",
+    predictionsSteadyBody: "Aucun schéma récurrent de baisse d'humeur détecté pour les 7 prochains jours.",
+    predictionsConfLow: "Confiance faible",
+    predictionsConfMed: "Confiance moyenne",
+    predictionsConfHigh: "Confiance élevée",
+    predictionsDriversLabel: "Contextes déclencheurs récurrents",
+    predictionsHelpsMost: "Point d'appui",
+    predictionsDayNoData: "Pas encore assez de saisies ce jour de la semaine.",
+    predictionsDaySteady: "Habituellement stable",
   },
   en: {
     appTitle: "MoodTrack",
@@ -247,6 +281,8 @@ export const I18N = {
     spiderTopAxis: "Top axis",
     statsTabRadar: "Radar & Activity",
     statsTabBars: "Bar Charts",
+    statsTabCalendar: "Calendar",
+    statsTabPredictions: "Predictions",
     summary7dTitle: "7-Day Summary",
     languageLabel: "Language",
     themeLabel: "Theme",
@@ -282,6 +318,38 @@ export const I18N = {
     notesBrightestLabel: "Highest noted moment",
     notesToughestLabel: "Lowest noted moment",
     notesOftenWith: "Often with",
+    correlationsModeAbsolute: "Absolute",
+    correlationsModeWeighted: "Weighted",
+    correlationsModeHintAbsolute: "Pure arithmetic averages — every entry counts equally.",
+    correlationsModeHintWeighted: "Balances score, frequency & recent days so 1-off spikes don't overshadow recurring patterns.",
+    correlationsWeightedBaseline: "Weighted baseline",
+    correlationsRawShort: "raw",
+    correlationsWeightedCompareLabel: "Weighted Auto Comparison",
+    correlationsWeightedCompareCustom: "Weighted Custom Comparison",
+    correlationsLearnMore: "Learn more",
+    correlationsHideInfo: "Hide",
+    correlationsInfoTitle: "Absolute vs Weighted — How it works",
+    correlationsInfoAbsTitle: "Absolute",
+    correlationsInfoAbsBody: "Pure simple mean where every entry counts equally. A single 10/10 or 1/10 moment can become your #1 best or worst context even if it only happened once.",
+    correlationsInfoWgtTitle: "Weighted",
+    correlationsInfoWgtBody: "Combines score, repetition count, and recency (recent days carry more weight than older weeks). Rare 1-time spikes stay closer to your baseline so common habits and recent recurring trends stand out.",
+    correlationsInfoExample: "Example: One isolated 1/10 entry has less ranking impact than a 3.8/10 situation repeated 12 times this week.",
+    predictionsTitle: "Predictions",
+    predictionsSubtitle: "Next 7 days · based on your who, where & what history",
+    predictionsOfflineBadge: "7d offline",
+    predictionsNeedMore: "Log at least 5 entries across different days and contexts (who, where, what) to unlock offline mood predictions.",
+    predictionsLoggedShort: "logged",
+    predictionsStripLabel: "Next 7 days outlook",
+    predictionsWatchHeader: "Days to watch",
+    predictionsSteadyTitle: "Steady outlook ahead",
+    predictionsSteadyBody: "No recurring low-mood context patterns detected for the next 7 days.",
+    predictionsConfLow: "Low confidence",
+    predictionsConfMed: "Medium confidence",
+    predictionsConfHigh: "High confidence",
+    predictionsDriversLabel: "Recurring context triggers",
+    predictionsHelpsMost: "Helps most",
+    predictionsDayNoData: "Not enough logs on this weekday yet.",
+    predictionsDaySteady: "Typically steady",
   },
 };
 
@@ -493,7 +561,7 @@ export function localizeTagValue(
   return lang === 'fr' ? matched.frLabel : matched.enLabel;
 }
 
-export function localizeEntry(entry: HtmlMoodEntry, lang: Language): HtmlMoodEntry {
+export function localizeEntry(entry: MoodEntry, lang: Language): MoodEntry {
   return {
     ...entry,
     place: entry.place ? localizeTagValue(entry.place, 'places', lang) : entry.place,
@@ -505,8 +573,8 @@ export function localizeEntry(entry: HtmlMoodEntry, lang: Language): HtmlMoodEnt
 export const INITIAL_APP_CONFIG: AppMetadataConfig = {
   appName: 'MoodTrack',
   packageName: 'com.moodtrack.app',
-  versionName: '1.0.7',
-  versionCode: 8,
+  versionName: '1.0.8',
+  versionCode: 9,
   buildType: 'release',
   author: 'TheUnforgiven71',
   minSdk: 26,
@@ -524,12 +592,12 @@ export const INITIAL_NOTIFICATION_SETTINGS: NotificationSettings = {
   vibrateEnabled: true,
 };
 
-// Past entries formatted exactly like in the HTML file:
+// Sample local mood entries:
 // { id, date: ISO, score: 1-10, place, people, activity, note }
 const now = new Date();
 const tMinus = (hours: number) => now.getTime() - 1000 * 60 * 60 * hours;
 
-export const INITIAL_HTML_ENTRIES: HtmlMoodEntry[] = [
+export const INITIAL_MOOD_ENTRIES: MoodEntry[] = [
   {
     id: tMinus(4),
     date: new Date(tMinus(4)).toISOString(),

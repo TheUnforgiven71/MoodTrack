@@ -2,6 +2,24 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
+## [1.0.8] - 2026-11-27
+
+### Added
+- **Weighted (*Pondéré*) vs Absolute Correlations Mode & Guide**: Added a segmented *Absolute / Weighted* toggle in *Correlations & Insights* combining Bayesian shrinkage toward your baseline with 14-day exponential recency decay so one-off extremes don't overshadow frequent or recent patterns, paired with an expandable *Learn more* explanation card.
+- **Offline 7-Day Mood Predictions Tab**: Added `MoodPredictionEngine` to analyze recurring *who / where / what* context patterns and weekday trends completely on-device, highlighting upcoming days to watch, confidence badges, recurring context triggers, and top stabilizing anchors.
+- **History Per-Entry Trend Indicator**: Added a dedicated trend arrow badge (`↑`, `→`, `↓`) underneath each History entry's emoji/score pill comparing its score against the average of the preceding 3 chronological entries (`±0.5` threshold), with localized TalkBack accessibility descriptions.
+
+### Changed
+- **Reorganized Statistics Sub-Navigation (5 Dedicated Tabs)**: Split *Stats* sub-views into a clean 2×2 grid (*Radar & Activity*, *Bar Charts*, *Calendar*, *Predictions*) plus a full-width *Correlations & Insights* tab.
+- **Responsive Header Streak Badge**: Moved the daily streak and personal record from a full-width card into a compact, responsive badge in the right side of the *Stats* header (`MoodTrackRootNavigation.kt`), adapting automatically across screen widths.
+- **Release Metadata**: Bumped `versionCode` to `9` and `versionName` to `1.0.8`.
+
+### Fixed & Optimized
+- **Lazy Tab Analytics Evaluation**: Scoped correlation, Bayesian weighting, and 7-day prediction computations to their active *Stats* tabs so switching filters or viewing *Radar*, *Bar Charts*, or *Calendar* skips unnecessary background calculations.
+- **Faster History List Processing**: Pre-computed entry timestamps once per entry list in `HistoryScreen` rather than re-parsing ISO timestamps inside comparators, grouping loops, and individual cards.
+- **Custom Date Range Clamping**: Automatically aligned `From` / `To` dates when picking a custom range in *Stats* so an inverted range cannot silently produce empty results.
+- **Note Extremes Guard & Cleanup**: Prevented identical-score noted entries from displaying simultaneously as both highest and lowest noted moments in `ContextCorrelationEngine`, added `zone` to `DashboardScreen`'s `remember` key, and removed an unused `ChronoUnit` import.
+
 ## [1.0.7] - 2026-11-26
 
 ### Added

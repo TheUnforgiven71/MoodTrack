@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Language, HtmlMoodEntry, MoodOption } from '../../../types';
+import { Language, MoodEntry, MoodOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Filter, Smile, MapPin, Flame, Brain, Calendar, Radar, BarChart3, Sparkles, GitCompare, MessageSquareText, RotateCcw } from 'lucide-react';
+import { Filter, Smile, MapPin, Brain, Calendar, Radar, BarChart3, Sparkles, GitCompare, MessageSquareText, RotateCcw, Info, ChevronUp, TrendingDown, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { DailyActivityHeatmap } from '../charts/DailyActivityHeatmap';
 import { MoodCalendarView } from '../charts/MoodCalendarView';
 import { MoodSpiderChart } from '../charts/MoodSpiderChart';
@@ -9,24 +9,14 @@ import { generate7DayMoodSummary } from '../../../utils/moodSummary';
 import {
   analyzeContextAndNoteCorrelations,
   buildContextComparison,
+  computeTagCorrelations,
 } from '../../../utils/contextCorrelations';
+import { analyzeMoodPredictions } from '../../../utils/moodPredictions';
 
 interface DashboardScreenProps {
   lang: Language;
-  entries: HtmlMoodEntry[];
+  entries: MoodEntry[];
   moods: MoodOption[];
-}
-
-function toLocalDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function dateKeyToUtcDayNumber(dateKey: string): number {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
 }
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries, moods }) => {
@@ -34,11 +24,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
   const summary7d = useMemo(() => generate7DayMoodSummary(entries, lang), [entries, lang]);
   const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'this_week' | 'this_month' | 'last_30' | 'custom'>('all');
   const [grouping, setGrouping] = useState<'latest' | 'day' | 'week'>('latest');
-  const [statsTab, setStatsTab] = useState<'radar' | 'bars'>('radar');
+  const [statsTab, setStatsTab] = useState<'radar' | 'bars' | 'correlations' | 'calendar' | 'predictions'>('radar');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
   const [selectedContrastKey, setSelectedContrastKey] = useState<string | null>(null);
   const [showAllCombos, setShowAllCombos] = useState<boolean>(false);
+  const [weightedMode, setWeightedMode] = useState<boolean>(false);
+  const [showWeightingInfo, setShowWeightingInfo] = useState<boolean>(false);
+  const [selectedPredictionIso, setSelectedPredictionIso] = useState<string | null>(null);
 
   // Filter entries using local calendar boundaries
   const filteredEntries = useMemo(() => {
@@ -93,48 +86,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       : '-';
   }, [filteredEntries]);
 
-  // Streak calculation using local calendar dates & DST-safe day diffs
-  const { currentStreak, maxStreak } = useMemo(() => {
-    const uniqueSet = new Set<string>();
-    entries.forEach((e) => {
-      const d = new Date(e.date);
-      if (!Number.isNaN(d.getTime())) {
-        uniqueSet.add(toLocalDateKey(d));
-      }
-    });
-    const uniqueDates = [...uniqueSet].sort();
-    let best = 0;
-    let temp = 0;
-
-    for (let i = 0; i < uniqueDates.length; i++) {
-      if (i === 0) {
-        temp = 1;
-      } else {
-        const diff = dateKeyToUtcDayNumber(uniqueDates[i]) - dateKeyToUtcDayNumber(uniqueDates[i - 1]);
-        temp = diff === 1 ? temp + 1 : 1;
-      }
-      if (temp > best) best = temp;
-    }
-
-    const now = new Date();
-    const todayStr = toLocalDateKey(now);
-    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    const yesterdayStr = toLocalDateKey(yesterday);
-
-    let current = 0;
-    if (uniqueSet.has(todayStr) || uniqueSet.has(yesterdayStr)) {
-      const cursor = uniqueSet.has(todayStr)
-        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
-        : yesterday;
-      while (uniqueSet.has(toLocalDateKey(cursor))) {
-        current++;
-        cursor.setDate(cursor.getDate() - 1);
-      }
-    }
-
-    return { currentStreak: current, maxStreak: best };
-  }, [entries]);
-
   // Distribution
   const { topCount, posCount, neuCount, diffCount, total } = useMemo(() => {
     let top = 0;
@@ -169,54 +120,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
     });
     return { weekdaySums: sums, weekdayCounts: counts };
   }, [filteredEntries]);
-
-  // Correlations
-  const { actCorrelations, placeCorrelations, peopleCorrelations } = useMemo(() => {
-    const calcCorrelation = (key: 'activity' | 'place' | 'people') => {
-      const sums: Record<string, number> = {};
-      const counts: Record<string, number> = {};
-      filteredEntries.forEach((e) => {
-        const val = e[key];
-        if (val) {
-          sums[val] = (sums[val] || 0) + e.score;
-          counts[val] = (counts[val] || 0) + 1;
-        }
-      });
-      return Object.keys(sums)
-        .map((item) => ({
-          label: item,
-          avg: (sums[item] / counts[item]).toFixed(1),
-          count: counts[item],
-        }))
-        .sort((a, b) => Number(b.avg) - Number(a.avg));
-    };
-
-    return {
-      actCorrelations: calcCorrelation('activity'),
-      placeCorrelations: calcCorrelation('place'),
-      peopleCorrelations: calcCorrelation('people'),
-    };
-  }, [filteredEntries]);
-
-  const contextAnalysis = useMemo(
-    () => analyzeContextAndNoteCorrelations(filteredEntries, lang),
-    [filteredEntries, lang]
-  );
-
-  const activeComparison = useMemo(() => {
-    const auto = contextAnalysis.autoComparison;
-    const combos = contextAnalysis.combos;
-    if (combos.length < 2) return auto;
-
-    const topCombo = auto ? auto.best : combos[0];
-    if (selectedContrastKey && selectedContrastKey !== topCombo.key) {
-      const target = combos.find((c) => c.key === selectedContrastKey);
-      if (target) {
-        return buildContextComparison(topCombo, target, lang, true);
-      }
-    }
-    return auto;
-  }, [contextAnalysis, selectedContrastKey, lang]);
 
   // Evolution Chart Data (By Day / By Week)
   const getWeekKey = (d: Date) => {
@@ -383,7 +286,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               <input
                 type="date"
                 value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomStart(val);
+                  if (val && customEnd && val > customEnd) {
+                    setCustomEnd(val);
+                  }
+                }}
                 className="w-full p-1.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700"
               />
             </div>
@@ -394,7 +303,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               <input
                 type="date"
                 value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomEnd(val);
+                  if (val && customStart && val < customStart) {
+                    setCustomStart(val);
+                  }
+                }}
                 className="w-full p-1.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700"
               />
             </div>
@@ -542,69 +457,50 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         </div>
       </div>
 
-      {/* 3. Streak & Regularity Banner */}
-      <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white p-4 rounded-3xl shadow-sm flex items-center justify-between">
-        <div className="space-y-0.5">
-          <div className="flex items-center space-x-1.5 text-xs font-semibold uppercase tracking-wider text-amber-100">
-            <Flame className="w-4 h-4 text-amber-200 animate-pulse" />
-            <span>{t.streakTitle}</span>
-          </div>
-          <p className="text-xl font-black">
-            {currentStreak} {t.daysInARow}
-          </p>
-          <p className="text-[11px] text-amber-100">
-            {t.record} : {maxStreak}
-          </p>
-        </div>
-        <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl select-none">
-          🔥
-        </div>
-      </div>
-
-      {/* 3.25 Monthly Mood Calendar Overview */}
-      <MoodCalendarView entries={entries} moods={moods} lang={lang} />
-
-      {/* 3.5 Sub-navigation Tabs: Spider & Activity Heat Map (default) vs Bar Charts */}
+      {/* 3.5 Sub-navigation Tabs: Radar & Activity, Bar Charts, Calendar, Predictions + Correlations */}
       <div
         role="tablist"
         aria-label="Statistics view"
-        className="grid grid-cols-2 gap-1 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 text-xs font-medium"
+        className="grid grid-cols-2 gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 text-xs font-medium"
       >
-        <button
-          role="tab"
-          aria-selected={statsTab === 'radar'}
-          onClick={() => setStatsTab('radar')}
-          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-            statsTab === 'radar'
-              ? 'bg-purple-700 text-white shadow-sm font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Radar className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{t.statsTabRadar}</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={statsTab === 'bars'}
-          onClick={() => setStatsTab('bars')}
-          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-            statsTab === 'bars'
-              ? 'bg-purple-700 text-white shadow-sm font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{t.statsTabBars}</span>
-        </button>
+        {[
+          { id: 'radar' as const, label: t.statsTabRadar, Icon: Radar, fullWidth: false },
+          { id: 'bars' as const, label: t.statsTabBars, Icon: BarChart3, fullWidth: false },
+          { id: 'calendar' as const, label: t.statsTabCalendar, Icon: Calendar, fullWidth: false },
+          { id: 'predictions' as const, label: t.statsTabPredictions, Icon: TrendingDown, fullWidth: false },
+          { id: 'correlations' as const, label: t.correlationsTitle, Icon: Brain, fullWidth: true },
+        ].map(({ id, label, Icon, fullWidth }) => {
+          const isSelected = statsTab === id;
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setStatsTab(id)}
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
+                fullWidth ? 'col-span-2' : ''
+              } ${
+                isSelected
+                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {statsTab === 'radar' ? (
+      {statsTab === 'radar' && (
         <>
           {/* Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map */}
           <MoodSpiderChart entries={filteredEntries} lang={lang} />
           <DailyActivityHeatmap entries={filteredEntries} lang={lang} />
         </>
-      ) : (
+      )}
+
+      {statsTab === 'bars' && (
         <>
           {/* Tab 2: Bar Charts (Distribution, Weekdays, Correlations) */}
           {/* 4. Mood Distribution Breakdown */}
@@ -680,21 +576,210 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               })}
             </div>
           </div>
+        </>
+      )}
 
-          {/* 6. Correlations & Insights */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
-        <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400">
-          <Brain className="w-4 h-4" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider">
-            {t.correlationsTitle}
-          </h2>
+      {statsTab === 'correlations' && (
+        <CorrelationsTabPanel
+          lang={lang}
+          filteredEntries={filteredEntries}
+          avgScore={avgScore}
+          weightedMode={weightedMode}
+          setWeightedMode={setWeightedMode}
+          showWeightingInfo={showWeightingInfo}
+          setShowWeightingInfo={setShowWeightingInfo}
+          selectedContrastKey={selectedContrastKey}
+          setSelectedContrastKey={setSelectedContrastKey}
+          showAllCombos={showAllCombos}
+          setShowAllCombos={setShowAllCombos}
+        />
+      )}
+
+      {statsTab === 'calendar' && (
+        /* Tab 3: Monthly Mood Calendar Overview */
+        <MoodCalendarView entries={entries} moods={moods} lang={lang} />
+      )}
+
+      {statsTab === 'predictions' && (
+        <PredictionsTabPanel
+          lang={lang}
+          entries={entries}
+          selectedPredictionIso={selectedPredictionIso}
+          setSelectedPredictionIso={setSelectedPredictionIso}
+        />
+      )}
+    </div>
+  );
+};
+
+interface CorrelationsTabPanelProps {
+  lang: Language;
+  filteredEntries: MoodEntry[];
+  avgScore: string;
+  weightedMode: boolean;
+  setWeightedMode: React.Dispatch<React.SetStateAction<boolean>>;
+  showWeightingInfo: boolean;
+  setShowWeightingInfo: React.Dispatch<React.SetStateAction<boolean>>;
+  selectedContrastKey: string | null;
+  setSelectedContrastKey: React.Dispatch<React.SetStateAction<string | null>>;
+  showAllCombos: boolean;
+  setShowAllCombos: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+const CorrelationsTabPanel: React.FC<CorrelationsTabPanelProps> = ({
+  lang,
+  filteredEntries,
+  avgScore,
+  weightedMode,
+  setWeightedMode,
+  showWeightingInfo,
+  setShowWeightingInfo,
+  selectedContrastKey,
+  setSelectedContrastKey,
+  showAllCombos,
+  setShowAllCombos,
+}) => {
+  const t = I18N[lang];
+
+  const { actCorrelations, placeCorrelations, peopleCorrelations } = useMemo(
+    () => ({
+      actCorrelations: computeTagCorrelations(filteredEntries, weightedMode, (e) => e.activity),
+      placeCorrelations: computeTagCorrelations(filteredEntries, weightedMode, (e) => e.place),
+      peopleCorrelations: computeTagCorrelations(filteredEntries, weightedMode, (e) => e.people),
+    }),
+    [filteredEntries, weightedMode]
+  );
+
+  const contextAnalysis = useMemo(
+    () => analyzeContextAndNoteCorrelations(filteredEntries, lang, weightedMode),
+    [filteredEntries, lang, weightedMode]
+  );
+
+  const activeComparison = useMemo(() => {
+    const auto = contextAnalysis.autoComparison;
+    const combos = contextAnalysis.combos;
+    if (combos.length < 2) return auto;
+
+    const topCombo = auto ? auto.best : combos[0];
+    if (selectedContrastKey && selectedContrastKey !== topCombo.key) {
+      const target = combos.find((c) => c.key === selectedContrastKey);
+      if (target) {
+        return buildContextComparison(topCombo, target, lang, true, weightedMode);
+      }
+    }
+    return auto;
+  }, [contextAnalysis, selectedContrastKey, lang, weightedMode]);
+
+  return (
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400">
+            <Brain className="w-4 h-4 shrink-0" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider">
+              {t.correlationsTitle}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowWeightingInfo((v) => !v)}
+            aria-expanded={showWeightingInfo}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors shrink-0 ${
+              showWeightingInfo
+                ? 'bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-200'
+                : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            {showWeightingInfo ? (
+              <ChevronUp className="w-3 h-3" />
+            ) : (
+              <Info className="w-3 h-3" />
+            )}
+            <span>{showWeightingInfo ? t.correlationsHideInfo : t.correlationsLearnMore}</span>
+          </button>
+        </div>
+
+        {/* Absolute vs Weighted (Pondéré) Toggle */}
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-[11px] font-medium">
+            <button
+              type="button"
+              onClick={() => {
+                if (weightedMode) {
+                  setWeightedMode(false);
+                  setSelectedContrastKey(null);
+                }
+              }}
+              className={`px-2.5 py-1.5 rounded-lg transition-all ${
+                !weightedMode
+                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.correlationsModeAbsolute}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!weightedMode) {
+                  setWeightedMode(true);
+                  setSelectedContrastKey(null);
+                }
+              }}
+              className={`px-2.5 py-1.5 rounded-lg transition-all ${
+                weightedMode
+                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.correlationsModeWeighted}
+            </button>
+          </div>
+          <p className="text-[10px] text-slate-400 leading-snug">
+            {weightedMode ? t.correlationsModeHintWeighted : t.correlationsModeHintAbsolute}
+          </p>
+
+          {showWeightingInfo && (
+            <div className="mt-1 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/60 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                <Info className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>{t.correlationsInfoTitle}</span>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                  {t.correlationsInfoAbsTitle}
+                </p>
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  {t.correlationsInfoAbsBody}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                  {t.correlationsInfoWgtTitle}
+                </p>
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  {t.correlationsInfoWgtBody}
+                </p>
+              </div>
+              <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-900/50 text-[10px] font-medium text-purple-900 dark:text-purple-200 leading-snug">
+                {t.correlationsInfoExample}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-2xl text-xs text-amber-900 dark:text-amber-200">
           {filteredEntries.length > 0 ? (
-            <span>
-              {t.metricAverage}: <b>{avgScore}/10</b>
-            </span>
+            weightedMode ? (
+              <span>
+                {t.correlationsWeightedBaseline}:{' '}
+                <b>{contextAnalysis.weightedBaseline.toFixed(1)}/10</b> ({t.correlationsRawShort}{' '}
+                {contextAnalysis.rawBaseline.toFixed(1)}/10)
+              </span>
+            ) : (
+              <span>
+                {t.metricAverage}: <b>{avgScore}/10</b>
+              </span>
+            )
           ) : (
             <span>{t.noData}</span>
           )}
@@ -723,61 +808,80 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
             <p className="text-[11px] text-slate-400">{t.contextNeedMore}</p>
           ) : (
             <div className="space-y-2.5">
-              {activeComparison && (
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/60 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                      {activeComparison.isCustom ? t.contextCompareCustom : t.contextCompareLabel}
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
-                      Δ {(activeComparison.best.avgScore - activeComparison.contrast.avgScore).toFixed(1)} pts
-                    </span>
-                  </div>
+              {activeComparison && (() => {
+                const bestShown = weightedMode
+                  ? activeComparison.best.weightedScore
+                  : activeComparison.best.avgScore;
+                const contrastShown = weightedMode
+                  ? activeComparison.contrast.weightedScore
+                  : activeComparison.contrast.avgScore;
+                const compareHeading = activeComparison.isWeighted
+                  ? activeComparison.isCustom
+                    ? t.correlationsWeightedCompareCustom
+                    : t.correlationsWeightedCompareLabel
+                  : activeComparison.isCustom
+                  ? t.contextCompareCustom
+                  : t.contextCompareLabel;
+                return (
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/60 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                        {compareHeading}
+                      </span>
+                      <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                        Δ {(bestShown - contrastShown).toFixed(1)} pts
+                      </span>
+                    </div>
 
-                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 font-medium">
-                    {activeComparison.sentence}
-                  </p>
+                    <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 font-medium">
+                      {activeComparison.sentence}
+                    </p>
 
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      {
-                        combo: activeComparison.best,
-                        wrapClass:
-                          'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/60',
-                        badgeClass:
-                          'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300',
-                      },
-                      {
-                        combo: activeComparison.contrast,
-                        wrapClass:
-                          activeComparison.contrast.avgScore < 5.5
-                            ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/60'
-                            : 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60',
-                        badgeClass:
-                          activeComparison.contrast.avgScore < 5.5
-                            ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
-                            : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300',
-                      },
-                    ].map(({ combo, wrapClass, badgeClass }) => (
-                      <div key={combo.key} className={`p-2.5 rounded-xl border ${wrapClass} space-y-1`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                            {[combo.people, combo.activity, combo.place].filter(Boolean).join(' · ')}
-                          </span>
-                          <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeClass}`}>
-                            {combo.avgScore.toFixed(1)}/10 · {combo.count}x
-                          </span>
+                    <div className="grid grid-cols-1 gap-2">
+                      {[
+                        {
+                          combo: activeComparison.best,
+                          shownScore: bestShown,
+                          wrapClass:
+                            'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/60',
+                          badgeClass:
+                            'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300',
+                        },
+                        {
+                          combo: activeComparison.contrast,
+                          shownScore: contrastShown,
+                          wrapClass:
+                            contrastShown < 5.5
+                              ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/60'
+                              : 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60',
+                          badgeClass:
+                            contrastShown < 5.5
+                              ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                              : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300',
+                        },
+                      ].map(({ combo, shownScore, wrapClass, badgeClass }) => (
+                        <div key={combo.key} className={`p-2.5 rounded-xl border ${wrapClass} space-y-1`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                              {[combo.people, combo.activity, combo.place].filter(Boolean).join(' · ')}
+                            </span>
+                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeClass}`}>
+                              {weightedMode
+                                ? `${shownScore.toFixed(1)}/10 (${t.correlationsRawShort} ${combo.avgScore.toFixed(1)} · ${combo.count}x)`
+                                : `${shownScore.toFixed(1)}/10 · ${combo.count}x`}
+                            </span>
+                          </div>
+                          {combo.notes.length > 0 && (
+                            <p className="text-[10px] italic text-slate-600 dark:text-slate-300 leading-snug">
+                              “{combo.notes[0]}”
+                            </p>
+                          )}
                         </div>
-                        {combo.notes.length > 0 && (
-                          <p className="text-[10px] italic text-slate-600 dark:text-slate-300 leading-snug">
-                            “{combo.notes[0]}”
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               <p className="text-[10px] text-slate-400">{t.contextCompareHint}</p>
 
@@ -785,6 +889,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                 {(showAllCombos ? contextAnalysis.combos : contextAnalysis.combos.slice(0, 5)).map((combo) => {
                   const isBest = activeComparison?.best.key === combo.key;
                   const isContrast = activeComparison?.contrast.key === combo.key;
+                  const shownScore = weightedMode ? combo.weightedScore : combo.avgScore;
                   const barColor =
                     combo.tone === 'positive'
                       ? 'bg-emerald-500'
@@ -811,13 +916,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                           {[combo.people, combo.activity, combo.place].filter(Boolean).join(' · ')}
                         </span>
                         <span className="font-mono shrink-0">
-                          {combo.avgScore.toFixed(1)}/10 ({combo.count}x)
+                          {weightedMode
+                            ? `${shownScore.toFixed(1)}/10 (${t.correlationsRawShort} ${combo.avgScore.toFixed(1)} · ${combo.count}x)`
+                            : `${shownScore.toFixed(1)}/10 (${combo.count}x)`}
                         </span>
                       </div>
                       <div className="w-full h-1.5 bg-slate-200/70 dark:bg-slate-700 rounded-full overflow-hidden">
                         <div
                           className={`h-full ${barColor} rounded-full`}
-                          style={{ width: `${Math.min(100, Math.max(0, (combo.avgScore / 10) * 100))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(0, (shownScore / 10) * 100))}%` }}
                         />
                       </div>
                       {combo.notes.length > 0 && (
@@ -857,6 +964,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           ) : contextAnalysis.noteKeywords.length > 0 ? (
             <div className="space-y-2">
               {contextAnalysis.noteKeywords.map((kw) => {
+                const shownScore = weightedMode ? kw.weightedScore : kw.avgScore;
                 const badgeClass =
                   kw.tone === 'positive'
                     ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
@@ -873,7 +981,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                         “{kw.displayWord}”
                       </span>
                       <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${badgeClass}`}>
-                        {kw.avgScore.toFixed(1)}/10 · {kw.count}x
+                        {weightedMode
+                          ? `${shownScore.toFixed(1)}/10 (${t.correlationsRawShort} ${kw.avgScore.toFixed(1)} · ${kw.count}x)`
+                          : `${shownScore.toFixed(1)}/10 · ${kw.count}x`}
                       </span>
                     </div>
                     {kw.topContextTags.length > 0 && (
@@ -937,20 +1047,27 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           {actCorrelations.length === 0 ? (
             <p className="text-[11px] text-slate-400">{t.noData}</p>
           ) : (
-            actCorrelations.map((a) => (
-              <div key={a.label} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                  <span>{a.label}</span>
-                  <span>{a.avg}/10 ({a.count}x)</span>
+            actCorrelations.map((a) => {
+              const shown = weightedMode ? a.weightedAvg : a.avg;
+              return (
+                <div key={a.label} className="space-y-0.5">
+                  <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300 gap-2">
+                    <span className="truncate">{a.label}</span>
+                    <span className="shrink-0 font-mono">
+                      {weightedMode
+                        ? `${shown.toFixed(1)}/10 (${t.correlationsRawShort} ${a.avg.toFixed(1)} · ${a.count}x)`
+                        : `${shown.toFixed(1)}/10 (${a.count}x)`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-purple-500 rounded-full"
+                      style={{ width: `${(shown / 10) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-purple-500 rounded-full"
-                    style={{ width: `${(Number(a.avg) / 10) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -962,20 +1079,27 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           {placeCorrelations.length === 0 ? (
             <p className="text-[11px] text-slate-400">{t.noData}</p>
           ) : (
-            placeCorrelations.map((p) => (
-              <div key={p.label} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                  <span>{p.label}</span>
-                  <span>{p.avg}/10 ({p.count}x)</span>
+            placeCorrelations.map((p) => {
+              const shown = weightedMode ? p.weightedAvg : p.avg;
+              return (
+                <div key={p.label} className="space-y-0.5">
+                  <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300 gap-2">
+                    <span className="truncate">{p.label}</span>
+                    <span className="shrink-0 font-mono">
+                      {weightedMode
+                        ? `${shown.toFixed(1)}/10 (${t.correlationsRawShort} ${p.avg.toFixed(1)} · ${p.count}x)`
+                        : `${shown.toFixed(1)}/10 (${p.count}x)`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-blue-500 rounded-full"
+                      style={{ width: `${(shown / 10) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-blue-500 rounded-full"
-                    style={{ width: `${(Number(p.avg) / 10) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -987,25 +1111,306 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           {peopleCorrelations.length === 0 ? (
             <p className="text-[11px] text-slate-400">{t.noData}</p>
           ) : (
-            peopleCorrelations.map((p) => (
-              <div key={p.label} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                  <span>{p.label}</span>
-                  <span>{p.avg}/10 ({p.count}x)</span>
+            peopleCorrelations.map((p) => {
+              const shown = weightedMode ? p.weightedAvg : p.avg;
+              return (
+                <div key={p.label} className="space-y-0.5">
+                  <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300 gap-2">
+                    <span className="truncate">{p.label}</span>
+                    <span className="shrink-0 font-mono">
+                      {weightedMode
+                        ? `${shown.toFixed(1)}/10 (${t.correlationsRawShort} ${p.avg.toFixed(1)} · ${p.count}x)`
+                        : `${shown.toFixed(1)}/10 (${p.count}x)`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full"
+                      style={{ width: `${(shown / 10) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full"
-                    style={{ width: `${(Number(p.avg) / 10) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
-      </div>
-        </>
-      )}
-    </div>
+        </div>
+  );
+};
+
+interface PredictionsTabPanelProps {
+  lang: Language;
+  entries: MoodEntry[];
+  selectedPredictionIso: string | null;
+  setSelectedPredictionIso: React.Dispatch<React.SetStateAction<string | null>>;
+}
+
+const PredictionsTabPanel: React.FC<PredictionsTabPanelProps> = ({
+  lang,
+  entries,
+  selectedPredictionIso,
+  setSelectedPredictionIso,
+}) => {
+  const t = I18N[lang];
+  const predictionAnalysis = useMemo(
+    () => analyzeMoodPredictions(entries, lang),
+    [entries, lang]
+  );
+
+  return (
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <TrendingDown className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                {t.predictionsTitle}
+              </h2>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                {t.predictionsSubtitle}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+            {t.predictionsOfflineBadge}
+          </span>
+        </div>
+
+        {!predictionAnalysis.hasEnoughData ? (
+          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/60 space-y-2">
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              {t.predictionsNeedMore}
+            </p>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-purple-600 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, (predictionAnalysis.analyzedCount / 5) * 100)}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 shrink-0">
+                {Math.min(5, predictionAnalysis.analyzedCount)}/5 {t.predictionsLoggedShort}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* 7-day outlook strip */}
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {t.predictionsStripLabel}
+              </p>
+              <div className="grid grid-cols-7 gap-1">
+                {predictionAnalysis.upcomingDays.map((day) => {
+                  const isSelected = selectedPredictionIso === day.dateIsoDay;
+                  const hasData = day.weekdayAvg !== null;
+                  const tileClasses = day.isLowRisk
+                    ? isSelected
+                      ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-500'
+                      : 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/60'
+                    : hasData && day.predictedScore >= 7.0
+                    ? isSelected
+                      ? 'bg-emerald-100 dark:bg-emerald-950/60 border-purple-500'
+                      : 'bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-200/70 dark:border-emerald-800/40'
+                    : isSelected
+                    ? 'bg-slate-200/80 dark:bg-slate-700 border-purple-500'
+                    : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-700/60';
+
+                  return (
+                    <button
+                      key={day.dateIsoDay}
+                      type="button"
+                      onClick={() =>
+                        setSelectedPredictionIso(isSelected ? null : day.dateIsoDay)
+                      }
+                      className={`p-1.5 rounded-xl border text-center transition-all flex flex-col items-center gap-0.5 ${tileClasses}`}
+                    >
+                      <span
+                        className={`text-[10px] font-bold ${
+                          day.isLowRisk
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {day.dayLabelShort}
+                      </span>
+                      <span className="text-[8px] text-slate-400 dark:text-slate-500">
+                        {day.dateLabel}
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold font-mono ${
+                          !hasData
+                            ? 'text-slate-400'
+                            : day.isLowRisk
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : day.predictedScore >= 7.0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-purple-600 dark:text-purple-400'
+                        }`}
+                      >
+                        {hasData ? `~${day.predictedScore.toFixed(1)}` : '–'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {(() => {
+              const selectedDay = predictionAnalysis.upcomingDays.find(
+                (d) => d.dateIsoDay === selectedPredictionIso
+              );
+              const renderWatchCard = (day: (typeof predictionAnalysis.upcomingDays)[number]) => {
+                const isSevere = day.predictedScore <= 4.8;
+                const confLabel =
+                  day.confidence === 'high'
+                    ? t.predictionsConfHigh
+                    : day.confidence === 'medium'
+                    ? t.predictionsConfMed
+                    : t.predictionsConfLow;
+
+                return (
+                  <div
+                    key={day.dateIsoDay}
+                    className={`p-3 rounded-2xl border space-y-2 ${
+                      isSevere
+                        ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60'
+                        : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isSevere
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        />
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          {day.dayLabelFull} · {day.dateLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-extrabold font-mono px-2 py-0.5 rounded-full ${
+                            isSevere
+                              ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
+                              : 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          ~{day.predictedScore.toFixed(1)}/10
+                        </span>
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {confLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    {day.explanation && (
+                      <p className="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {day.explanation}
+                      </p>
+                    )}
+
+                    {day.drivers.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                          {t.predictionsDriversLabel}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {day.drivers.map((drv) => (
+                            <span
+                              key={drv.tagsLine}
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border ${
+                                isSevere
+                                  ? 'border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
+                                  : 'border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {drv.tagsLine} · {drv.avgScore.toFixed(1)}/10 ({drv.count}x)
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {day.counterbalance && (
+                      <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {t.predictionsHelpsMost}: {day.counterbalance.tagsLine} (
+                        {day.counterbalance.avgScore.toFixed(1)}/10 · {day.counterbalance.count}x)
+                      </p>
+                    )}
+                  </div>
+                );
+              };
+
+              if (selectedDay) {
+                if (selectedDay.isLowRisk) return renderWatchCard(selectedDay);
+                return (
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/60 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {selectedDay.dayLabelFull} · {selectedDay.dateLabel}
+                      </span>
+                      {selectedDay.weekdayAvg !== null && (
+                        <span className="text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                          ~{selectedDay.predictedScore.toFixed(1)}/10
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {selectedDay.weekdayAvg === null
+                        ? t.predictionsDayNoData
+                        : `${t.predictionsDaySteady} (${selectedDay.weekdayAvg.toFixed(1)}/10 · ${selectedDay.weekdayCount}x).`}
+                    </p>
+                    {selectedDay.counterbalance && (
+                      <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {t.predictionsHelpsMost}: {selectedDay.counterbalance.tagsLine} (
+                        {selectedDay.counterbalance.avgScore.toFixed(1)}/10)
+                      </p>
+                    )}
+                  </div>
+                );
+              }
+
+              if (predictionAnalysis.lowRiskDays.length > 0) {
+                return (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                      {t.predictionsWatchHeader}
+                    </p>
+                    <div className="space-y-2">
+                      {predictionAnalysis.lowRiskDays.map((day) => renderWatchCard(day))}
+                    </div>
+                  </div>
+                );
+              }
+
+              const topAnchor = predictionAnalysis.upcomingDays.find((d) => d.counterbalance)?.counterbalance;
+              return (
+                <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/40 flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      {t.predictionsSteadyTitle}
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {t.predictionsSteadyBody}
+                    </p>
+                    {topAnchor && (
+                      <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {t.predictionsHelpsMost}: {topAnchor.tagsLine} ({topAnchor.avgScore.toFixed(1)}/10)
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+        </div>
   );
 };

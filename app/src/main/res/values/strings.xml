@@ -68,6 +68,8 @@
     <string name="spider_top_axis">Top axis</string>
     <string name="stats_tab_radar">Radar &amp; Activity</string>
     <string name="stats_tab_bars">Bar Charts</string>
+    <string name="stats_tab_calendar">Calendar</string>
+    <string name="stats_tab_predictions">Predictions</string>
     <string name="summary_7d_title">7-Day Summary</string>
     <string name="summary_locale">en</string>
     <string name="calendar_title">Monthly Mood Calendar</string>
@@ -105,6 +107,38 @@
     <string name="notes_brightest_label">Highest noted moment</string>
     <string name="notes_toughest_label">Lowest noted moment</string>
     <string name="notes_often_with">Often with: %1$s</string>
+    <string name="correlations_mode_absolute">Absolute</string>
+    <string name="correlations_mode_weighted">Weighted</string>
+    <string name="correlations_mode_hint_absolute">Pure arithmetic averages — every entry counts equally.</string>
+    <string name="correlations_mode_hint_weighted">Balances score, frequency &amp; recent days so 1-off spikes don\'t overshadow recurring patterns.</string>
+    <string name="correlations_weighted_baseline">Weighted baseline: %1$s/10 (raw %2$s/10)</string>
+    <string name="correlations_raw_short">raw</string>
+    <string name="correlations_weighted_compare_label">Weighted Auto Comparison</string>
+    <string name="correlations_weighted_compare_custom">Weighted Custom Comparison</string>
+    <string name="correlations_learn_more">Learn more</string>
+    <string name="correlations_hide_info">Hide</string>
+    <string name="correlations_info_title">Absolute vs Weighted — How it works</string>
+    <string name="correlations_info_abs_title">Absolute</string>
+    <string name="correlations_info_abs_body">Pure simple mean where every entry counts equally. A single 10/10 or 1/10 moment can become your #1 best or worst context even if it only happened once.</string>
+    <string name="correlations_info_wgt_title">Weighted</string>
+    <string name="correlations_info_wgt_body">Combines score, repetition count, and recency (recent days carry more weight than older weeks). Rare 1-time spikes stay closer to your baseline so common habits and recent recurring trends stand out.</string>
+    <string name="correlations_info_example">Example: One isolated 1/10 entry has less ranking impact than a 3.8/10 situation repeated 12 times this week.</string>
+    <string name="predictions_title">Predictions</string>
+    <string name="predictions_subtitle">Next 7 days · based on your who, where &amp; what history</string>
+    <string name="predictions_offline_badge">7d offline</string>
+    <string name="predictions_need_more">Log at least 5 entries across different days and contexts (who, where, what) to unlock offline mood predictions.</string>
+    <string name="predictions_entries_progress">%1$d/5 logged</string>
+    <string name="predictions_strip_label">Next 7 days outlook</string>
+    <string name="predictions_watch_header">Days to watch</string>
+    <string name="predictions_steady_title">Steady outlook ahead</string>
+    <string name="predictions_steady_body">No recurring low-mood context patterns detected for the next 7 days.</string>
+    <string name="predictions_conf_low">Low confidence</string>
+    <string name="predictions_conf_med">Medium confidence</string>
+    <string name="predictions_conf_high">High confidence</string>
+    <string name="predictions_drivers_label">Recurring context triggers</string>
+    <string name="predictions_helps_most">Helps most: %1$s</string>
+    <string name="predictions_day_nodata">Not enough logs on this weekday yet.</string>
+    <string name="predictions_day_steady">Typically steady (%1$s/10 across %2$d entry(ies)).</string>
     <string name="no_data">No data</string>
 
     <string name="history_title">History</string>
@@ -114,6 +148,9 @@
     <string name="hist_group_week">Week</string>
     <string name="avg_prefix">Avg: %1$s/10</string>
     <string name="delete_entry">Delete entry</string>
+    <string name="trend_up">Mood trend up vs recent entries</string>
+    <string name="trend_down">Mood trend down vs recent entries</string>
+    <string name="trend_stable">Mood trend stable vs recent entries</string>
 
     <string name="language_label">Language</string>
     <string name="lang_system">Auto (Android)</string>

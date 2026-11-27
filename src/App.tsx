@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AndroidDevice } from './components/simulator/AndroidDevice';
 import { KotlinCodeExplorer } from './components/code/KotlinCodeExplorer';
-import { MigrationGuide } from './components/migration/MigrationGuide';
 import { SetupGuide } from './components/setup/SetupGuide';
 import {
   DEFAULT_MOODS,
   DEFAULT_PLACES,
   DEFAULT_PEOPLE,
   DEFAULT_ACTIVITIES,
-  INITIAL_HTML_ENTRIES,
+  INITIAL_MOOD_ENTRIES,
   INITIAL_APP_CONFIG,
   INITIAL_NOTIFICATION_SETTINGS,
   localizeMoods,
@@ -19,7 +18,7 @@ import {
   Language,
   LanguagePreference,
   ThemeMode,
-  HtmlMoodEntry,
+  MoodEntry,
   MoodOption,
   TagOption,
   NotificationSettings,
@@ -39,7 +38,7 @@ function getSystemDarkMode(): boolean {
 }
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<'simulator' | 'code' | 'migration' | 'setup'>('simulator');
+  const [activeSection, setActiveSection] = useState<'simulator' | 'code' | 'setup'>('simulator');
   const [langPref, setLangPref] = useState<LanguagePreference>('system');
   const [systemLang, setSystemLang] = useState<Language>(getSystemLanguage);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
@@ -48,7 +47,7 @@ export default function App() {
   const lang: Language = langPref === 'system' ? systemLang : langPref;
   const resolvedDark: boolean = themeMode === 'system' ? systemDark : themeMode === 'dark';
 
-  const [entries, setEntries] = useState<HtmlMoodEntry[]>(INITIAL_HTML_ENTRIES);
+  const [entries, setEntries] = useState<MoodEntry[]>(INITIAL_MOOD_ENTRIES);
   const [moods, setMoods] = useState<MoodOption[]>(() => DEFAULT_MOODS[lang]);
   const [places, setPlaces] = useState<TagOption[]>(() => DEFAULT_PLACES[lang]);
   const [people, setPeople] = useState<TagOption[]>(() => DEFAULT_PEOPLE[lang]);
@@ -97,8 +96,8 @@ export default function App() {
   }, [resolvedDark]);
 
   // Add entry
-  const handleAddEntry = (entry: Omit<HtmlMoodEntry, 'id'>) => {
-    const newEntry: HtmlMoodEntry = {
+  const handleAddEntry = (entry: Omit<MoodEntry, 'id'>) => {
+    const newEntry: MoodEntry = {
       ...entry,
       id: Date.now(),
     };
@@ -112,7 +111,7 @@ export default function App() {
 
   // Restore imported data (JSON or CSV) localized to current app language
   const handleImportData = (data: {
-    entries?: HtmlMoodEntry[];
+    entries?: MoodEntry[];
     moods?: MoodOption[];
     places?: TagOption[];
     people?: TagOption[];
@@ -227,16 +226,6 @@ export default function App() {
             {lang === 'fr' ? 'Code Source Kotlin' : 'Kotlin Codebase'}
           </button>
           <button
-            onClick={() => setActiveSection('migration')}
-            className={`transition-colors whitespace-nowrap shrink-0 ${
-              activeSection === 'migration'
-                ? 'text-white font-semibold'
-                : 'hover:text-slate-200'
-            }`}
-          >
-            {lang === 'fr' ? 'Comparatif HTML vs Kotlin' : 'HTML vs Native'}
-          </button>
-          <button
             onClick={() => setActiveSection('setup')}
             className={`transition-colors whitespace-nowrap shrink-0 ${
               activeSection === 'setup'
@@ -278,14 +267,6 @@ export default function App() {
           }`}
         >
           Kotlin
-        </button>
-        <button
-          onClick={() => setActiveSection('migration')}
-          className={`px-2.5 py-1 rounded-md ${
-            activeSection === 'migration' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400'
-          }`}
-        >
-          HTML vs Native
         </button>
         <button
           onClick={() => setActiveSection('setup')}
@@ -344,8 +325,8 @@ export default function App() {
                     <div>
                       <h2 className="text-base font-bold text-white">
                         {lang === 'fr'
-                          ? 'Conversion Native Kotlin de votre fichier HTML'
-                          : 'Native Kotlin Conversion of Your HTML File'}
+                          ? 'Architecture Native Android (Kotlin & Jetpack Compose)'
+                          : 'Native Android Architecture (Kotlin & Jetpack Compose)'}
                       </h2>
                       <div className="text-xs text-slate-400">
                         Version {appConfig.versionName} · Android 15 (API 35) · Jetpack Compose Material 3
@@ -359,8 +340,8 @@ export default function App() {
 
                 <p className="text-xs text-slate-300 leading-relaxed mb-4">
                   {lang === 'fr'
-                    ? `Votre fichier HTML (avec support bilingue Français/Anglais, thèmes clair/sombre automatiques Android, sauvegarde & restauration JSON/CSV, icônes vectorielles et choix personnalisés) est converti en application Android native v${appConfig.versionName} avec alarmes exactes AlarmManager fonctionnant même app fermée.`
-                    : `Your HTML file (including bilingual French/English support, automatic Android system theme/language, backup & restore JSON/CSV, vector icons, and custom choices) is converted into a native Android v${appConfig.versionName} app with exact AlarmManager background alarms and dynamic version ${appConfig.versionName}.`}
+                    ? `Application Android 100 % hors ligne (v${appConfig.versionName}) avec support bilingue Français/Anglais, thèmes clair/sombre automatiques, calendrier mensuel, prédictions sur 7 jours, corrélations pondérées & notes hors ligne, polices intégrées, sauvegarde JSON/CSV et alarmes exactes AlarmManager.`
+                    : `100% offline native Android application (v${appConfig.versionName}) featuring bilingual French/English support, automatic light/dark theming, monthly mood calendar, offline 7-day predictions, weighted context & notes correlations, bundled typography, JSON/CSV backup & restore, and exact AlarmManager reminders.`}
                 </p>
 
                 {/* 4 Feature Pillars */}
@@ -498,8 +479,6 @@ export default function App() {
         {activeSection === 'code' && (
           <KotlinCodeExplorer initialFile={selectedCodeFile} />
         )}
-
-        {activeSection === 'migration' && <MigrationGuide />}
 
         {activeSection === 'setup' && <SetupGuide />}
       </main>

@@ -1,5 +1,6 @@
 package com.moodtrack.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,15 +29,19 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
@@ -88,9 +94,14 @@ import com.moodtrack.app.data.ContextComparison
 import com.moodtrack.app.data.ContextCorrelationEngine
 import com.moodtrack.app.data.ContextTone
 import com.moodtrack.app.data.CustomMoodItem
+import com.moodtrack.app.data.DayPrediction
 import com.moodtrack.app.data.MoodEntry
+import com.moodtrack.app.data.MoodPredictionAnalysis
+import com.moodtrack.app.data.MoodPredictionEngine
 import com.moodtrack.app.data.MoodSummaryGenerator
 import com.moodtrack.app.data.MoodSummaryTone
+import com.moodtrack.app.data.PredictionConfidence
+import com.moodtrack.app.data.TagCorrelationStat
 import com.moodtrack.app.ui.components.MoodCalendarCard
 import java.time.DayOfWeek
 import java.time.Instant
@@ -98,7 +109,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.PI
@@ -121,7 +131,7 @@ private enum class SpiderDimension {
 }
 
 private enum class StatsDetailTab {
-    RADAR, BARS
+    RADAR, BARS, CORRELATIONS, CALENDAR, PREDICTIONS
 }
 
 private data class ChartPoint(val label: String, val value: Float)
@@ -146,6 +156,8 @@ fun DashboardScreen(
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var chartGrouping by remember { mutableStateOf(ChartGrouping.LATEST) }
     var statsDetailTab by remember { mutableStateOf(StatsDetailTab.RADAR) }
+    var weightedMode by remember { mutableStateOf(false) }
+    var showWeightingInfo by remember { mutableStateOf(false) }
 
     var customStartDate by remember { mutableStateOf(LocalDate.now().minusDays(30)) }
     var customEndDate by remember { mutableStateOf(LocalDate.now()) }
@@ -158,7 +170,7 @@ fun DashboardScreen(
     val dateFullFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
     val zone = remember { ZoneId.systemDefault() }
 
-    val parsedEntries = remember(entries) {
+    val parsedEntries = remember(entries, zone) {
         entries.mapNotNull { entry ->
             runCatching {
                 val zdt = Instant.parse(entry.date).atZone(zone)
@@ -253,33 +265,6 @@ fun DashboardScreen(
             ?.key ?: "-"
     }
 
-    // Streaks (Current & Record across all entries)
-    val (currentStreak, maxStreak) = remember(parsedEntries) {
-        val uniqueDays = parsedEntries.map { it.second.toLocalDate() }.distinct().sorted()
-        if (uniqueDays.isEmpty()) {
-            0 to 0
-        } else {
-            var best = 1
-            var temp = 1
-            for (i in 1 until uniqueDays.size) {
-                val diff = ChronoUnit.DAYS.between(uniqueDays[i - 1], uniqueDays[i])
-                temp = if (diff == 1L) temp + 1 else 1
-                if (temp > best) best = temp
-            }
-            val today = LocalDate.now(zone)
-            val yesterday = today.minusDays(1)
-            var current = 0
-            if (uniqueDays.contains(today) || uniqueDays.contains(yesterday)) {
-                var cursor = if (uniqueDays.contains(today)) today else yesterday
-                while (uniqueDays.contains(cursor)) {
-                    current++
-                    cursor = cursor.minusDays(1)
-                }
-            }
-            current to best
-        }
-    }
-
     // Distribution counts
     val (topCount, posCount, neuCount, diffCount) = remember(activeEntries) {
         var top = 0
@@ -332,20 +317,6 @@ fun DashboardScreen(
         }
     }
 
-    fun computeCorrelations(selector: (MoodEntry) -> String): List<CorrelationItem> {
-        return activeEntries
-            .filter { selector(it).isNotBlank() }
-            .groupBy { selector(it) }
-            .map { (key, list) ->
-                CorrelationItem(key, list.map { it.score }.average(), list.size)
-            }
-            .sortedByDescending { it.avg }
-    }
-
-    val actCorrelations = remember(activeEntries) { computeCorrelations { it.activity } }
-    val placeCorrelations = remember(activeEntries) { computeCorrelations { it.place } }
-    val peopleCorrelations = remember(activeEntries) { computeCorrelations { it.people } }
-
     val filterLabel = when (timeFilter) {
         TimeFilter.ALL -> stringResource(R.string.opt_all_time)
         TimeFilter.TODAY -> stringResource(R.string.opt_today)
@@ -356,32 +327,8 @@ fun DashboardScreen(
     }
 
     val isFrenchSummary = stringResource(R.string.summary_locale) == "fr"
-    val contextAnalysis = remember(activeEntries, isFrenchSummary) {
-        ContextCorrelationEngine.analyze(activeEntries, isFrenchSummary)
-    }
     var selectedContrastKey by remember { mutableStateOf<String?>(null) }
     var showAllCombos by remember { mutableStateOf(false) }
-
-    val activeComparison = remember(contextAnalysis, selectedContrastKey, isFrenchSummary) {
-        val auto = contextAnalysis.autoComparison
-        val combos = contextAnalysis.combos
-        if (combos.size < 2) {
-            auto
-        } else {
-            val topCombo = auto?.best ?: combos.first()
-            val targetKey = selectedContrastKey
-            if (targetKey != null && targetKey != topCombo.key) {
-                val target = combos.find { it.key == targetKey }
-                if (target != null) {
-                    ContextCorrelationEngine.buildComparison(topCombo, target, isFrenchSummary, isCustom = true)
-                } else {
-                    auto
-                }
-            } else {
-                auto
-            }
-        }
-    }
 
     val summary7d = remember(entries, isFrenchSummary, zone) {
         MoodSummaryGenerator.generate7DaySummary(
@@ -738,71 +685,7 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Streak & Regularity Banner
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
-                    )
-                )
-                .padding(18.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = Color(0xFFFEF3C7),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.streak_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFFEF3C7),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "$currentStreak ${stringResource(R.string.days_in_a_row)}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White
-                    )
-                    Text(
-                        text = stringResource(R.string.record_label, maxStreak),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFEF3C7)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.2f),
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("🔥", fontSize = 24.sp)
-                    }
-                }
-            }
-        }
-
-        // 4.25 Monthly Mood Calendar Overview
-        MoodCalendarCard(
-            entries = entries,
-            moods = moods
-        )
-
-        // 4.5 Sub-navigation Tabs: Spider & Activity Heat Map (default) vs Bar Charts
+        // 4.5 Sub-navigation Tabs (2x2 grid): Radar & Activity, Bar Charts, Calendar, Predictions
         val weekdayLabels = listOf(
             stringResource(R.string.weekday_mon),
             stringResource(R.string.weekday_tue),
@@ -813,52 +696,69 @@ fun DashboardScreen(
             stringResource(R.string.weekday_sun)
         )
 
+        val statsTabs = listOf(
+            Triple(StatsDetailTab.RADAR, Icons.Default.TrackChanges, stringResource(R.string.stats_tab_radar)),
+            Triple(StatsDetailTab.BARS, Icons.Default.BarChart, stringResource(R.string.stats_tab_bars)),
+            Triple(StatsDetailTab.CALENDAR, Icons.Default.CalendarMonth, stringResource(R.string.stats_tab_calendar)),
+            Triple(StatsDetailTab.PREDICTIONS, Icons.Default.TrendingDown, stringResource(R.string.stats_tab_predictions))
+        )
+
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val isRadar = statsDetailTab == StatsDetailTab.RADAR
-                Surface(
-                    onClick = { statsDetailTab = StatsDetailTab.RADAR },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isRadar) MaterialTheme.colorScheme.primary else Color.Transparent
-                ) {
+                statsTabs.chunked(2).forEach { rowTabs ->
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.TrackChanges,
-                            contentDescription = null,
-                            tint = if (isRadar) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.stats_tab_radar),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isRadar) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isRadar) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                        rowTabs.forEach { (tab, icon, label) ->
+                            val isSelected = statsDetailTab == tab
+                            Surface(
+                                onClick = { statsDetailTab = tab },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                val isBars = statsDetailTab == StatsDetailTab.BARS
+                val isCorr = statsDetailTab == StatsDetailTab.CORRELATIONS
                 Surface(
-                    onClick = { statsDetailTab = StatsDetailTab.BARS },
-                    modifier = Modifier.weight(1f),
+                    onClick = { statsDetailTab = StatsDetailTab.CORRELATIONS },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isBars) MaterialTheme.colorScheme.primary else Color.Transparent
+                    color = if (isCorr) MaterialTheme.colorScheme.primary else Color.Transparent
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
@@ -866,42 +766,59 @@ fun DashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.BarChart,
+                            imageVector = Icons.Default.Psychology,
                             contentDescription = null,
-                            tint = if (isBars) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isCorr) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.stats_tab_bars),
+                            text = stringResource(R.string.correlations_title),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isBars) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isBars) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            fontWeight = if (isCorr) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCorr) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
 
-        if (statsDetailTab == StatsDetailTab.RADAR) {
-            // Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map
-            MoodSpiderCard(
-                weekdayLabels = weekdayLabels,
-                weekdayStats = weekdayStats,
-                actCorrelations = actCorrelations,
-                placeCorrelations = placeCorrelations,
-                peopleCorrelations = peopleCorrelations,
-                hasEntries = filtered.isNotEmpty()
-            )
+        when (statsDetailTab) {
+            StatsDetailTab.RADAR -> {
+                // Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map
+                fun computeCorrelations(selector: (MoodEntry) -> String): List<CorrelationItem> {
+                    return activeEntries
+                        .filter { selector(it).isNotBlank() }
+                        .groupBy { selector(it) }
+                        .map { (key, list) ->
+                            CorrelationItem(key, list.map { it.score }.average(), list.size)
+                        }
+                        .sortedByDescending { it.avg }
+                }
 
-            DailyActivityHeatmapCard(
-                buckets = hourlyBuckets,
-                hasEntries = filtered.isNotEmpty()
-            )
-        } else {
-            // Tab 2: Bar Charts (Distribution, Weekday Analysis, Correlations)
-            // 5. Mood Distribution Donut + Breakdown
+                val actCorrelations = remember(activeEntries) { computeCorrelations { it.activity } }
+                val placeCorrelations = remember(activeEntries) { computeCorrelations { it.place } }
+                val peopleCorrelations = remember(activeEntries) { computeCorrelations { it.people } }
+
+                MoodSpiderCard(
+                    weekdayLabels = weekdayLabels,
+                    weekdayStats = weekdayStats,
+                    actCorrelations = actCorrelations,
+                    placeCorrelations = placeCorrelations,
+                    peopleCorrelations = peopleCorrelations,
+                    hasEntries = filtered.isNotEmpty()
+                )
+
+                DailyActivityHeatmapCard(
+                    buckets = hourlyBuckets,
+                    hasEntries = filtered.isNotEmpty()
+                )
+            }
+            StatsDetailTab.BARS -> {
+                // Tab 2: Bar Charts (Distribution, Weekday Analysis, Correlations)
+                // 5. Mood Distribution Donut + Breakdown
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -1040,9 +957,49 @@ fun DashboardScreen(
                     }
                 }
             }
+            }
+            StatsDetailTab.CORRELATIONS -> {
+                // Tab 3: Correlations & Insights (Activity, Location, Companion, Combined Contexts & Notes)
+                val contextAnalysis = remember(activeEntries, isFrenchSummary, weightedMode) {
+                    ContextCorrelationEngine.analyze(activeEntries, isFrenchSummary, weighted = weightedMode)
+                }
+                val weightedActCorrelations = remember(activeEntries, weightedMode) {
+                    ContextCorrelationEngine.computeTagCorrelations(activeEntries, weightedMode) { it.activity }
+                }
+                val weightedPlaceCorrelations = remember(activeEntries, weightedMode) {
+                    ContextCorrelationEngine.computeTagCorrelations(activeEntries, weightedMode) { it.place }
+                }
+                val weightedPeopleCorrelations = remember(activeEntries, weightedMode) {
+                    ContextCorrelationEngine.computeTagCorrelations(activeEntries, weightedMode) { it.people }
+                }
+                val activeComparison = remember(contextAnalysis, selectedContrastKey, isFrenchSummary, weightedMode) {
+                    val auto = contextAnalysis.autoComparison
+                    val combos = contextAnalysis.combos
+                    if (combos.size < 2) {
+                        auto
+                    } else {
+                        val topCombo = auto?.best ?: combos.first()
+                        val targetKey = selectedContrastKey
+                        if (targetKey != null && targetKey != topCombo.key) {
+                            val target = combos.find { it.key == targetKey }
+                            if (target != null) {
+                                ContextCorrelationEngine.buildComparison(
+                                    best = topCombo,
+                                    contrast = target,
+                                    isFrench = isFrenchSummary,
+                                    isCustom = true,
+                                    weighted = weightedMode
+                                )
+                            } else {
+                                auto
+                            }
+                        } else {
+                            auto
+                        }
+                    }
+                }
 
-            // 7. Correlations & Insights (Activity, Location, Companion)
-            Card(
+                Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -1051,19 +1008,200 @@ fun DashboardScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Psychology,
-                            contentDescription = null,
-                            tint = Color(0xFFD97706),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.Psychology,
+                                contentDescription = null,
+                                tint = Color(0xFFD97706),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.correlations_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Surface(
+                            onClick = { showWeightingInfo = !showWeightingInfo },
+                            shape = RoundedCornerShape(50),
+                            color = if (showWeightingInfo) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showWeightingInfo) Icons.Default.ExpandLess else Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = if (showWeightingInfo) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (showWeightingInfo) R.string.correlations_hide_info
+                                        else R.string.correlations_learn_more
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (showWeightingInfo) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Absolute vs Weighted (Pondéré) segmented toggle
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(
+                                    false to stringResource(R.string.correlations_mode_absolute),
+                                    true to stringResource(R.string.correlations_mode_weighted)
+                                ).forEach { (isW, label) ->
+                                    val selected = weightedMode == isW
+                                    Surface(
+                                        onClick = {
+                                            if (weightedMode != isW) {
+                                                weightedMode = isW
+                                                selectedContrastKey = null
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Text(
-                            text = stringResource(R.string.correlations_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            text = stringResource(
+                                if (weightedMode) R.string.correlations_mode_hint_weighted
+                                else R.string.correlations_mode_hint_absolute
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        AnimatedVisibility(visible = showWeightingInfo) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_title),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_abs_title),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_abs_body),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_wgt_title),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_wgt_body),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.correlations_info_example),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Surface(
@@ -1072,9 +1210,17 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = avgScore?.let {
-                                "${stringResource(R.string.metric_average)}: ${String.format(Locale.US, "%.1f", it)}/10"
-                            } ?: stringResource(R.string.no_data),
+                            text = when {
+                                activeEntries.isEmpty() -> stringResource(R.string.no_data)
+                                weightedMode -> stringResource(
+                                    R.string.correlations_weighted_baseline,
+                                    String.format(Locale.US, "%.1f", contextAnalysis.weightedBaseline),
+                                    String.format(Locale.US, "%.1f", contextAnalysis.rawBaseline)
+                                )
+                                else -> avgScore?.let {
+                                    "${stringResource(R.string.metric_average)}: ${String.format(Locale.US, "%.1f", it)}/10"
+                                } ?: stringResource(R.string.no_data)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(12.dp)
@@ -1101,22 +1247,48 @@ fun DashboardScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                    val rawShort = stringResource(R.string.correlations_raw_short)
                     CorrelationSection(
                         title = stringResource(R.string.avg_by_activity),
-                        items = actCorrelations,
+                        items = weightedActCorrelations,
+                        isWeighted = weightedMode,
+                        rawShort = rawShort,
                         barColor = MaterialTheme.colorScheme.primary
                     )
                     CorrelationSection(
                         title = stringResource(R.string.avg_by_place),
-                        items = placeCorrelations,
+                        items = weightedPlaceCorrelations,
+                        isWeighted = weightedMode,
+                        rawShort = rawShort,
                         barColor = Color(0xFF3B82F6)
                     )
                     CorrelationSection(
                         title = stringResource(R.string.avg_by_people),
-                        items = peopleCorrelations,
+                        items = weightedPeopleCorrelations,
+                        isWeighted = weightedMode,
+                        rawShort = rawShort,
                         barColor = Color(0xFF10B981)
                     )
                 }
+            }
+            }
+            StatsDetailTab.CALENDAR -> {
+                // Tab 3: Monthly Mood Calendar Overview
+                MoodCalendarCard(
+                    entries = entries,
+                    moods = moods
+                )
+            }
+            StatsDetailTab.PREDICTIONS -> {
+                // Tab 4: Offline 7-day Predictions from who, where & what history
+                val predictionAnalysis = remember(entries, isFrenchSummary, zone) {
+                    MoodPredictionEngine.analyze(
+                        entries = entries,
+                        isFrench = isFrenchSummary,
+                        zone = zone
+                    )
+                }
+                MoodPredictionsCard(analysis = predictionAnalysis)
             }
         }
     }
@@ -1130,7 +1302,11 @@ fun DashboardScreen(
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
-                        customStartDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        customStartDate = picked
+                        if (picked.isAfter(customEndDate)) {
+                            customEndDate = picked
+                        }
                     }
                     showStartPicker = false
                 }) { Text(stringResource(R.string.btn_ok)) }
@@ -1150,7 +1326,11 @@ fun DashboardScreen(
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
-                        customEndDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        customEndDate = picked
+                        if (picked.isBefore(customStartDate)) {
+                            customStartDate = picked
+                        }
                     }
                     showEndPicker = false
                 }) { Text(stringResource(R.string.btn_ok)) }
@@ -1279,7 +1459,9 @@ private fun MoodDonutChart(
 @Composable
 private fun CorrelationSection(
     title: String,
-    items: List<CorrelationItem>,
+    items: List<TagCorrelationStat>,
+    isWeighted: Boolean,
+    rawShort: String,
     barColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1292,14 +1474,25 @@ private fun CorrelationSection(
             )
         } else {
             items.forEach { item ->
+                val shownAvg = item.activeAvg(isWeighted)
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(item.label, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            text = String.format(Locale.US, "%.1f/10 (%dx)", item.avg, item.count),
+                            text = item.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = if (isWeighted) {
+                                String.format(Locale.US, "%.1f/10 (%s %.1f · %dx)", shownAvg, rawShort, item.avg, item.count)
+                            } else {
+                                String.format(Locale.US, "%.1f/10 (%dx)", shownAvg, item.count)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = barColor
@@ -1307,7 +1500,7 @@ private fun CorrelationSection(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     LinearProgressIndicator(
-                        progress = { (item.avg / 10.0).toFloat().coerceIn(0f, 1f) },
+                        progress = { (shownAvg / 10.0).toFloat().coerceIn(0f, 1f) },
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
@@ -1389,15 +1582,25 @@ private fun CombinedContextsCorrelationSection(
                         ) {
                             Text(
                                 text = stringResource(
-                                    if (activeComparison.isCustom) R.string.context_compare_custom
-                                    else R.string.context_compare_label
+                                    when {
+                                        activeComparison.isWeighted && activeComparison.isCustom ->
+                                            R.string.correlations_weighted_compare_custom
+                                        activeComparison.isWeighted ->
+                                            R.string.correlations_weighted_compare_label
+                                        activeComparison.isCustom ->
+                                            R.string.context_compare_custom
+                                        else ->
+                                            R.string.context_compare_label
+                                    }
                                 ).uppercase(Locale.getDefault()),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            val deltaPts = activeComparison.best.activeScore(analysis.isWeighted) -
+                                activeComparison.contrast.activeScore(analysis.isWeighted)
                             Text(
-                                text = "Δ ${String.format(Locale.US, "%.1f", activeComparison.best.avgScore - activeComparison.contrast.avgScore)} pts",
+                                text = "Δ ${String.format(Locale.US, "%.1f", deltaPts)} pts",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1411,13 +1614,19 @@ private fun CombinedContextsCorrelationSection(
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
+                        val rawShort = stringResource(R.string.correlations_raw_short)
                         ContextCompareSideCard(
                             combo = activeComparison.best,
+                            isWeighted = analysis.isWeighted,
+                            rawShort = rawShort,
                             accent = Color(0xFF10B981)
                         )
+                        val contrastScore = activeComparison.contrast.activeScore(analysis.isWeighted)
                         ContextCompareSideCard(
                             combo = activeComparison.contrast,
-                            accent = if (activeComparison.contrast.avgScore < 5.5) Color(0xFFE11D48) else Color(0xFFD97706)
+                            isWeighted = analysis.isWeighted,
+                            rawShort = rawShort,
+                            accent = if (contrastScore < 5.5) Color(0xFFE11D48) else Color(0xFFD97706)
                         )
                     }
                 }
@@ -1429,6 +1638,7 @@ private fun CombinedContextsCorrelationSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            val rawShort = stringResource(R.string.correlations_raw_short)
             val visibleCombos = if (showAllCombos) analysis.combos else analysis.combos.take(5)
             visibleCombos.forEach { combo ->
                 val isBest = activeComparison?.best?.key == combo.key
@@ -1442,6 +1652,7 @@ private fun CombinedContextsCorrelationSection(
                 val tagsLine = listOf(combo.people, combo.activity, combo.place)
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
+                val comboScore = combo.activeScore(analysis.isWeighted)
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -1478,14 +1689,18 @@ private fun CombinedContextsCorrelationSection(
                                 modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Text(
-                                text = String.format(Locale.US, "%.1f/10 (%dx)", combo.avgScore, combo.count),
+                                text = if (analysis.isWeighted) {
+                                    String.format(Locale.US, "%.1f/10 (%s %.1f · %dx)", comboScore, rawShort, combo.avgScore, combo.count)
+                                } else {
+                                    String.format(Locale.US, "%.1f/10 (%dx)", comboScore, combo.count)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = barColor
                             )
                         }
                         LinearProgressIndicator(
-                            progress = { (combo.avgScore / 10.0).toFloat().coerceIn(0f, 1f) },
+                            progress = { (comboScore / 10.0).toFloat().coerceIn(0f, 1f) },
                             color = barColor,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
@@ -1526,11 +1741,14 @@ private fun CombinedContextsCorrelationSection(
 @Composable
 private fun ContextCompareSideCard(
     combo: ContextComboStat,
+    isWeighted: Boolean,
+    rawShort: String,
     accent: Color
 ) {
     val tagsLine = listOf(combo.people, combo.activity, combo.place)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
+    val shownScore = combo.activeScore(isWeighted)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = accent.copy(alpha = 0.11f),
@@ -1555,7 +1773,11 @@ private fun ContextCompareSideCard(
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 Text(
-                    text = String.format(Locale.US, "%.1f/10 · %dx", combo.avgScore, combo.count),
+                    text = if (isWeighted) {
+                        String.format(Locale.US, "%.1f/10 (%s %.1f · %dx)", shownScore, rawShort, combo.avgScore, combo.count)
+                    } else {
+                        String.format(Locale.US, "%.1f/10 · %dx", shownScore, combo.count)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = accent
@@ -1577,6 +1799,7 @@ private fun ContextCompareSideCard(
 private fun NotesCorrelationSection(
     analysis: ContextAndNoteAnalysis
 ) {
+    val rawShort = stringResource(R.string.correlations_raw_short)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -1608,6 +1831,7 @@ private fun NotesCorrelationSection(
                         ContextTone.BALANCED -> Color(0xFF3B82F6)
                         ContextTone.CHALLENGING -> Color(0xFFE11D48)
                     }
+                    val kwScore = kw.activeScore(analysis.isWeighted)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -1629,7 +1853,11 @@ private fun NotesCorrelationSection(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = String.format(Locale.US, "%.1f/10 · %dx", kw.avgScore, kw.count),
+                                    text = if (analysis.isWeighted) {
+                                        String.format(Locale.US, "%.1f/10 (%s %.1f · %dx)", kwScore, rawShort, kw.avgScore, kw.count)
+                                    } else {
+                                        String.format(Locale.US, "%.1f/10 · %dx", kwScore, kw.count)
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = accent
@@ -2504,6 +2732,450 @@ private fun MoodSpiderCanvas(
                 drawCircle(color = nodeColor, radius = 5.5f, center = pt)
             } else {
                 drawCircle(color = webColor, radius = 4.5f, center = pt)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoodPredictionsCard(analysis: MoodPredictionAnalysis) {
+    var selectedDayIso by remember(analysis) { mutableStateOf<String?>(null) }
+    val selectedDay = remember(analysis, selectedDayIso) {
+        analysis.upcomingDays.find { it.dateIsoDay == selectedDayIso }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFE11D48).copy(alpha = 0.12f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.TrendingDown,
+                                contentDescription = null,
+                                tint = Color(0xFFE11D48),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.predictions_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.predictions_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.predictions_offline_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (!analysis.hasEnoughData) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.predictions_need_more),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { (analysis.analyzedCount / 5f).coerceIn(0f, 1f) },
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(50))
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.predictions_entries_progress,
+                                    analysis.analyzedCount.coerceAtMost(5)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            } else {
+                // 7-day forecast strip
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.predictions_strip_label).uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        analysis.upcomingDays.forEach { day ->
+                            val isSelected = selectedDayIso == day.dateIsoDay
+                            val hasWeekdayData = day.weekdayAvg != null
+                            val tileBg = when {
+                                day.isLowRisk -> Color(0xFFE11D48).copy(alpha = if (isSelected) 0.22f else 0.12f)
+                                hasWeekdayData && day.predictedScore >= 7.0 ->
+                                    Color(0xFF10B981).copy(alpha = if (isSelected) 0.20f else 0.10f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isSelected) 0.85f else 0.45f)
+                            }
+                            val tileBorder = when {
+                                isSelected && day.isLowRisk -> Color(0xFFE11D48)
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                day.isLowRisk -> Color(0xFFE11D48).copy(alpha = 0.45f)
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            }
+                            val scoreColor = when {
+                                !hasWeekdayData -> MaterialTheme.colorScheme.onSurfaceVariant
+                                day.isLowRisk -> Color(0xFFE11D48)
+                                day.predictedScore >= 7.0 -> Color(0xFF059669)
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+
+                            Surface(
+                                onClick = {
+                                    selectedDayIso = if (isSelected) null else day.dateIsoDay
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = tileBg,
+                                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, tileBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = day.dayLabelShort,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (day.isLowRisk) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = day.dateLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = if (hasWeekdayData) {
+                                            "~${String.format(Locale.US, "%.1f", day.predictedScore)}"
+                                        } else {
+                                            "–"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = scoreColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Selected day detail OR default list of low-risk days / steady outlook
+                if (selectedDay != null) {
+                    if (selectedDay.isLowRisk) {
+                        PredictionDayDetailCard(day = selectedDay)
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${selectedDay.dayLabelFull} · ${selectedDay.dateLabel}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (selectedDay.weekdayAvg != null) {
+                                        Text(
+                                            text = "~${String.format(Locale.US, "%.1f", selectedDay.predictedScore)}/10",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF059669)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (selectedDay.weekdayAvg == null) {
+                                        stringResource(R.string.predictions_day_nodata)
+                                    } else {
+                                        stringResource(
+                                            R.string.predictions_day_steady,
+                                            String.format(Locale.US, "%.1f", selectedDay.weekdayAvg),
+                                            selectedDay.weekdayCount
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                selectedDay.counterbalance?.let { anchor ->
+                                    Text(
+                                        text = stringResource(
+                                            R.string.predictions_helps_most,
+                                            "${anchor.tagsLine} (${String.format(Locale.US, "%.1f", anchor.avgScore)}/10)"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF059669)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (analysis.lowRiskDays.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.predictions_watch_header).uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE11D48)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        analysis.lowRiskDays.forEach { day ->
+                            PredictionDayDetailCard(day = day)
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF10B981).copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF059669),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = stringResource(R.string.predictions_steady_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF059669)
+                                )
+                                Text(
+                                    text = stringResource(R.string.predictions_steady_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                analysis.upcomingDays.firstNotNullOfOrNull { it.counterbalance }?.let { anchor ->
+                                    Text(
+                                        text = stringResource(
+                                            R.string.predictions_helps_most,
+                                            "${anchor.tagsLine} (${String.format(Locale.US, "%.1f", anchor.avgScore)}/10)"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF059669)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PredictionDayDetailCard(day: DayPrediction) {
+    val confidenceText = when (day.confidence) {
+        PredictionConfidence.HIGH -> stringResource(R.string.predictions_conf_high)
+        PredictionConfidence.MEDIUM -> stringResource(R.string.predictions_conf_med)
+        PredictionConfidence.LOW -> stringResource(R.string.predictions_conf_low)
+    }
+    val riskAccent = if (day.predictedScore <= 4.8) Color(0xFFE11D48) else Color(0xFFD97706)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = riskAccent.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, riskAccent.copy(alpha = 0.30f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WarningAmber,
+                        contentDescription = null,
+                        tint = riskAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${day.dayLabelFull} · ${day.dateLabel}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = riskAccent.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "~${String.format(Locale.US, "%.1f", day.predictedScore)}/10",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = riskAccent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = confidenceText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            if (day.explanation.isNotBlank()) {
+                Text(
+                    text = day.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (day.drivers.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.predictions_drivers_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        day.drivers.forEach { driver ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, riskAccent.copy(alpha = 0.25f))
+                            ) {
+                                Text(
+                                    text = "${driver.tagsLine} · ${String.format(Locale.US, "%.1f", driver.avgScore)}/10 (${driver.count}x)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = riskAccent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            day.counterbalance?.let { anchor ->
+                Text(
+                    text = stringResource(
+                        R.string.predictions_helps_most,
+                        "${anchor.tagsLine} (${String.format(Locale.US, "%.1f", anchor.avgScore)}/10 · ${anchor.count}x)"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF059669)
+                )
             }
         }
     }
