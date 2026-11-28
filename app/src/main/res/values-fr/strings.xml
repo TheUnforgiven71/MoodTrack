@@ -38,7 +38,6 @@
     <string name="most_frequent">Le plus fréquent</string>
     <string name="streak_title">Régularité &amp; Série</string>
     <string name="days_in_a_row">jour(s) d\'affilée</string>
-    <string name="record_label">Record : %1$d</string>
     <string name="chart_distribution">Répartition des humeurs</string>
     <string name="dist_top">Top (8-10)</string>
     <string name="dist_pos">Positif (6-7)</string>
@@ -225,8 +224,21 @@
 
     <string name="weekly_backup_toggle">Rappel de sauvegarde hebdo (7j)</string>
     <string name="weekly_backup_subtitle">Rappel chaque semaine pour exporter une sauvegarde hors ligne</string>
+    <string name="weekly_backup_paused_subtitle">En pause tant que la sauvegarde auto hors ligne est activée</string>
     <string name="weekly_backup_reminder_title">Pensez à sauvegarder MoodTrack</string>
     <string name="weekly_backup_reminder_body">Cela fait une semaine ! Exportez une sauvegarde JSON ou CSV hors ligne dans Réglages.</string>
+
+    <string name="auto_backup_toggle">Sauvegarde auto hors ligne</string>
+    <string name="auto_backup_subtitle">Copie silencieuse JSON &amp; CSV par jour si nouveautés (zéro Internet, zéro accès étendu aux fichiers)</string>
+    <string name="auto_backup_destination">Dossier : %1$s</string>
+    <string name="auto_backup_formats">JSON + CSV</string>
+    <string name="auto_backup_last">Dernière copie : %1$s</string>
+    <string name="auto_backup_never">Pas encore effectuée</string>
+    <string name="auto_backup_now">Sauvegarder</string>
+    <string name="auto_backup_running">En cours…</string>
+    <string name="toast_auto_backup_done">Sauvegarde auto mise à jour dans %1$s</string>
+    <string name="toast_auto_backup_empty">Ajoutez au moins une saisie avant de sauvegarder</string>
+    <string name="toast_auto_backup_error">Impossible d\'écrire la sauvegarde automatique</string>
 
     <string name="font_credits_title">Polices intégrées</string>
     <string name="font_link_label">Voir la police</string>
@@ -241,8 +253,17 @@
     <string name="privacy_section2_body">MoodTrack ne demande aucune permission réseau Android (INTERNET supprimée). Aucune donnée n\'est envoyée vers un serveur, un cloud, une régie publicitaire ou un outil de télémétrie.</string>
     <string name="privacy_section3_title">Notifications et analyses sur l\'appareil</string>
     <string name="privacy_section3_body">Vos rappels quotidiens, alertes de série à risque, rappels de sauvegarde hebdomadaire et aperçus sur 7 jours sont calculés et déclenchés localement sur votre téléphone via AlarmManager.</string>
-    <string name="privacy_section4_title">Contrôle total par sauvegarde manuelle</string>
-    <string name="privacy_section4_body">Vos données ne quittent votre appareil que si vous choisissez volontairement d\'exporter un fichier JSON ou CSV local. Les liens externes (GitHub, pages des polices) s\'ouvrent uniquement dans votre navigateur sur action de votre part.</string>
+    <string name="privacy_section4_title">Sauvegardes locales &amp; liens externes optionnels</string>
+    <string name="privacy_section4_body">Vos données ne quittent l\'application que si vous exportez un fichier JSON/CSV ou activez la sauvegarde automatique hors ligne limitée exclusivement au dossier propre de MoodTrack dans Downloads/MoodTrack (sans aucune permission d\'accès complet aux fichiers). Les liens externes (GitHub, polices) s\'ouvrent uniquement sur action de votre part.</string>
     <string name="privacy_section5_title">100 % open source &amp; utilisation non commerciale</string>
     <string name="privacy_section5_body">MoodTrack est 100 % open source : son code source peut être librement consulté et vérifié sur GitHub. Cette application est entièrement gratuite ; merci de ne pas l\'utiliser à des fins lucratives et de ne pas réutiliser tout ou partie du projet sans autorisation préalable ni mention de l\'auteur.</string>
+
+    <string name="splash_initializing">Préparation de votre journal…</string>
+    <string name="streak_current">Série en cours</string>
+    <string name="streak_best">Record personnel</string>
+    <string name="streak_total_days">Jours actifs</string>
+    <string name="streak_logged_today">Saisie effectuée aujourd\'hui</string>
+    <string name="streak_not_logged_today">Pas encore de saisie aujourd\'hui</string>
+    <string name="streak_log_now">Saisir maintenant</string>
+    <string name="btn_close">Fermer</string>
 </resources>

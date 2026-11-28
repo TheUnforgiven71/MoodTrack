@@ -9,6 +9,8 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,8 +33,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -41,6 +46,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +84,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.moodtrack.app.BuildConfig
 import com.moodtrack.app.R
+import com.moodtrack.app.data.AutoBackupManager
+import com.moodtrack.app.data.AutoBackupStatus
 import com.moodtrack.app.data.CustomMoodItem
 import com.moodtrack.app.data.CustomTagItem
 import com.moodtrack.app.data.MoodBackupPayload
@@ -85,13 +94,15 @@ import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
 import com.moodtrack.app.ui.components.resolveTagIcon
+import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -123,6 +134,9 @@ fun SettingsScreen(
     var remindersEnabled by remember { mutableStateOf(prefs.remindersEnabled) }
     var streakAlertsEnabled by remember { mutableStateOf(prefs.streakAlertsEnabled) }
     var weeklyBackupAlertsEnabled by remember { mutableStateOf(prefs.weeklyBackupAlertsEnabled) }
+    var autoBackupEnabled by remember { mutableStateOf(prefs.autoBackupEnabled) }
+    var lastAutoBackupMillis by remember { mutableLongStateOf(prefs.lastAutoBackupMillis) }
+    var isRunningAutoBackup by remember { mutableStateOf(false) }
     var reminderTimes by remember { mutableStateOf(prefs.reminderTimes) }
     var selectedHour by remember { mutableIntStateOf(12) }
     var selectedMinute by remember { mutableIntStateOf(0) }
@@ -145,6 +159,10 @@ fun SettingsScreen(
     val importErrorMsg = stringResource(R.string.toast_import_error)
     val notifPermissionNeededMsg = stringResource(R.string.toast_notif_permission_needed)
     val reminderAddedMsg = stringResource(R.string.toast_reminder_added)
+    val autoBackupDestination = remember { AutoBackupManager.destinationDisplayPath() }
+    val autoBackupDoneMsg = stringResource(R.string.toast_auto_backup_done, autoBackupDestination)
+    val autoBackupEmptyMsg = stringResource(R.string.toast_auto_backup_empty)
+    val autoBackupErrorMsg = stringResource(R.string.toast_auto_backup_error)
 
     fun triggerTestNotification(action: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -171,6 +189,7 @@ fun SettingsScreen(
                     NotificationScheduler.rescheduleAll(context, reminderTimes, true)
                 }
                 canExactAlarms = nowAllowed
+                lastAutoBackupMillis = prefs.lastAutoBackupMillis
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -191,9 +210,8 @@ fun SettingsScreen(
             coroutineScope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        val payload = MoodBackupPayload(
-                            version = appVersionName,
-                            exportDate = Instant.now().toString(),
+                        val jsonStr = AutoBackupManager.buildBackupJson(
+                            versionName = appVersionName,
                             entries = entries,
                             moods = moods,
                             places = places,
@@ -201,7 +219,6 @@ fun SettingsScreen(
                             activities = activities,
                             reminderTimes = reminderTimes
                         )
-                        val jsonStr = jsonSerializer.encodeToString(payload)
                         val stream = context.contentResolver.openOutputStream(it)
                             ?: error("Unable to open output stream")
                         stream.use { out ->
@@ -221,23 +238,11 @@ fun SettingsScreen(
             coroutineScope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        fun csvEscape(value: String): String = "\"${value.replace("\"", "\"\"")}\""
-                        val header = "id,date,score,place,people,activity,note\n"
-                        val rows = entries.joinToString("\n") { e ->
-                            listOf(
-                                e.id.toString(),
-                                csvEscape(e.date),
-                                e.score.toString(),
-                                csvEscape(e.place),
-                                csvEscape(e.people),
-                                csvEscape(e.activity),
-                                csvEscape(e.note)
-                            ).joinToString(",")
-                        }
+                        val csvStr = AutoBackupManager.buildHistoryCsv(entries)
                         val stream = context.contentResolver.openOutputStream(it)
                             ?: error("Unable to open output stream")
                         stream.use { out ->
-                            out.write((header + rows).toByteArray(Charsets.UTF_8))
+                            out.write(csvStr.toByteArray(Charsets.UTF_8))
                         }
                     }.isSuccess
                 }
@@ -555,6 +560,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val weeklyReminderInteractive = remindersEnabled && !autoBackupEnabled
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -565,25 +571,31 @@ fun SettingsScreen(
                             text = stringResource(R.string.weekly_backup_toggle),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (remindersEnabled) {
+                            color = if (weeklyReminderInteractive) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
                         Text(
-                            text = stringResource(R.string.weekly_backup_subtitle),
+                            text = stringResource(
+                                if (autoBackupEnabled) {
+                                    R.string.weekly_backup_paused_subtitle
+                                } else {
+                                    R.string.weekly_backup_subtitle
+                                }
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
                         checked = weeklyBackupAlertsEnabled,
-                        enabled = remindersEnabled,
+                        enabled = weeklyReminderInteractive,
                         onCheckedChange = { enabled ->
                             weeklyBackupAlertsEnabled = enabled
                             prefs.weeklyBackupAlertsEnabled = enabled
-                            if (enabled) {
+                            if (enabled && !autoBackupEnabled) {
                                 NotificationScheduler.scheduleWeeklyBackupReminder(context)
                             } else {
                                 NotificationScheduler.cancelWeeklyBackupReminder(context)
@@ -731,7 +743,160 @@ fun SettingsScreen(
                     Text(stringResource(R.string.import_label))
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.auto_backup_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.auto_backup_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoBackupEnabled,
+                        onCheckedChange = { enabled ->
+                            autoBackupEnabled = enabled
+                            prefs.autoBackupEnabled = enabled
+                            if (enabled) {
+                                AutoBackupManager.scheduleDailyCheck(context)
+                                NotificationScheduler.cancelWeeklyBackupReminder(context)
+                                coroutineScope.launch {
+                                    isRunningAutoBackup = true
+                                    val status = AutoBackupManager.runBackup(context, force = false)
+                                    isRunningAutoBackup = false
+                                    lastAutoBackupMillis = prefs.lastAutoBackupMillis
+                                    if (status == AutoBackupStatus.SUCCESS) {
+                                        onShowMessage(autoBackupDoneMsg)
+                                    }
+                                }
+                            } else {
+                                AutoBackupManager.cancelDailyCheck(context)
+                                NotificationScheduler.scheduleWeeklyBackupReminder(context)
+                            }
+                        }
+                    )
+                }
+
+                AnimatedVisibility(visible = autoBackupEnabled) {
+                    val lastBackupFormatted = remember(lastAutoBackupMillis) {
+                        if (lastAutoBackupMillis > 0L) {
+                            Instant.ofEpochMilli(lastAutoBackupMillis)
+                                .atZone(ZoneId.systemDefault())
+                                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                        } else {
+                            null
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FolderOpen,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.auto_backup_destination, autoBackupDestination),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.auto_backup_formats),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Text(
+                                text = stringResource(
+                                    R.string.auto_backup_last,
+                                    lastBackupFormatted ?: stringResource(R.string.auto_backup_never)
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            FilledTonalButton(
+                                onClick = {
+                                    if (!isRunningAutoBackup) {
+                                        coroutineScope.launch {
+                                            isRunningAutoBackup = true
+                                            val status = AutoBackupManager.runBackup(context, force = true)
+                                            isRunningAutoBackup = false
+                                            lastAutoBackupMillis = prefs.lastAutoBackupMillis
+                                            when (status) {
+                                                AutoBackupStatus.SUCCESS -> onShowMessage(autoBackupDoneMsg)
+                                                AutoBackupStatus.SKIPPED_NO_ENTRIES -> onShowMessage(autoBackupEmptyMsg)
+                                                else -> onShowMessage(autoBackupErrorMsg)
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !isRunningAutoBackup,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Save,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (isRunningAutoBackup) {
+                                            R.string.auto_backup_running
+                                        } else {
+                                            R.string.auto_backup_now
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 TextButton(
                     onClick = { showResetDialog = true },
@@ -1040,6 +1205,9 @@ fun SettingsScreen(
                         remindersEnabled = true
                         streakAlertsEnabled = true
                         weeklyBackupAlertsEnabled = true
+                        autoBackupEnabled = false
+                        lastAutoBackupMillis = 0L
+                        AutoBackupManager.cancelDailyCheck(context)
                         prefs.lastEntryMillis = 0L
                         NotificationScheduler.rescheduleAll(context, reminderTimes, true)
                         onResetAll()

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Language, MoodEntry, MoodOption, TagOption } from '../../../types';
 import { I18N } from '../../../data/initialData';
-import { Clock, Check } from 'lucide-react';
+import { Calendar, Clock, Check } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
 
 interface EntryScreenProps {
@@ -12,6 +12,19 @@ interface EntryScreenProps {
   activities: TagOption[];
   onAddEntry: (entry: Omit<MoodEntry, 'id'>) => void;
   onShowToast: (msg: string) => void;
+}
+
+function getLocalDateInputValue(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getLocalTimeInputValue(d: Date): string {
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
 export const EntryScreen: React.FC<EntryScreenProps> = ({
@@ -29,9 +42,8 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
   const [selectedPeople, setSelectedPeople] = useState<string>(people[0]?.label || '');
   const [selectedActivity, setSelectedActivity] = useState<string>(activities[0]?.label || '');
   const [isCustomDateTime, setIsCustomDateTime] = useState<boolean>(false);
-  const [customDateTime, setCustomDateTime] = useState<string>(
-    new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-  );
+  const [customDate, setCustomDate] = useState<string>(() => getLocalDateInputValue(new Date()));
+  const [customTime, setCustomTime] = useState<string>(() => getLocalTimeInputValue(new Date()));
   const [note, setNote] = useState<string>('');
 
   useEffect(() => {
@@ -58,10 +70,24 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     score: selectedScore,
   };
 
+  const handleTogglePastEvent = () => {
+    const next = !isCustomDateTime;
+    if (next) {
+      const now = new Date();
+      setCustomDate(getLocalDateInputValue(now));
+      setCustomTime(getLocalTimeInputValue(now));
+    }
+    setIsCustomDateTime(next);
+  };
+
   const handleSave = () => {
     let entryDate = new Date().toISOString();
-    if (isCustomDateTime && customDateTime) {
-      entryDate = new Date(customDateTime).toISOString();
+    if (isCustomDateTime && customDate) {
+      const timePart = customTime || '12:00';
+      const parsed = new Date(`${customDate}T${timePart}:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        entryDate = parsed.toISOString();
+      }
     }
 
     onAddEntry({
@@ -78,23 +104,28 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     onShowToast(t.toastSaved);
   };
 
-  const sortedMoods = [...moods].sort((a, b) => b.score - a.score);
+  const sortedMoods = useMemo(
+    () => [...moods].sort((a, b) => b.score - a.score),
+    [moods]
+  );
 
   return (
-    <div className="flex flex-col gap-4 p-4 pb-24 text-slate-800 dark:text-slate-100">
+    <div className="flex flex-col gap-4 p-4 pb-6 md:grid md:grid-cols-2 md:items-start text-[#1D1B20] dark:text-[#F8FAFC]">
       {/* 1. Mood selector (10 to 1) */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
+      <div className="md:col-span-2 bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
         <div className="flex justify-between items-center gap-2 mb-3">
-          <h2 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight min-w-0">
+          <h2 className="text-[11px] font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider leading-tight min-w-0">
             {t.sectionMood}
           </h2>
-          <span className="shrink-0 max-w-[62%] text-[11px] font-bold px-2.5 py-1 rounded-2xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 inline-flex flex-wrap items-center justify-end gap-x-1 leading-tight text-right">
-            <span className="whitespace-nowrap">{selectedScore}/10 {currentMoodObj.emoji}</span>
+          <span className="shrink-0 max-w-[65%] text-xs font-bold px-3 py-1 rounded-2xl bg-[#EADDFF] dark:bg-[#581C87] text-[#21005D] dark:text-[#F3E8FF] inline-flex flex-wrap items-center justify-end gap-x-1 leading-tight text-right tabular-nums">
+            <span className="whitespace-nowrap">
+              {selectedScore}/10 {currentMoodObj.emoji}
+            </span>
             <span>{currentMoodObj.label}</span>
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-5 sm:grid-cols-5 md:grid-cols-10 gap-2">
           {sortedMoods.map((m) => {
             const isSelected = selectedScore === m.score;
             return (
@@ -102,14 +133,15 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
                 key={m.score}
                 type="button"
                 onClick={() => setSelectedScore(m.score)}
-                className={`flex flex-col items-center justify-center p-2 rounded-2xl border-2 transition-all active:scale-95 ${
+                aria-pressed={isSelected}
+                className={`flex flex-col items-center justify-center min-h-[56px] p-2 rounded-2xl border-2 transition-all active:scale-95 ${
                   isSelected
-                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/50 scale-105 shadow-sm'
-                    : 'border-transparent bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700/50'
+                    ? 'border-[#6750A4] dark:border-[#A855F7] bg-[#EADDFF]/55 dark:bg-[#581C87]/70 shadow-sm'
+                    : 'border-transparent bg-[#F1F5F9] dark:bg-[#0F172A] hover:bg-slate-200/70 dark:hover:bg-slate-700/50'
                 }`}
               >
                 <span className="text-xl sm:text-2xl select-none">{m.emoji}</span>
-                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 mt-0.5">
+                <span className="text-[11px] font-bold text-[#1D1B20] dark:text-slate-200 mt-0.5 tabular-nums">
                   {m.score}
                 </span>
               </button>
@@ -119,8 +151,8 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       </div>
 
       {/* 2. Places Selector */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-        <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
+        <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider mb-2.5">
           {t.sectionPlace}
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -131,10 +163,11 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
                 key={place.id}
                 type="button"
                 onClick={() => setSelectedPlace(selectedPlace === place.label ? '' : place.label)}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                aria-pressed={isSelected}
+                className={`flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
                   isSelected
-                    ? 'bg-purple-100 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200 border-purple-500 font-semibold'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50'
+                    ? 'bg-[#EADDFF] dark:bg-[#581C87] text-[#21005D] dark:text-[#F3E8FF] border-[#6750A4] dark:border-[#A855F7] font-semibold'
+                    : 'bg-[#F1F5F9] dark:bg-[#0F172A] text-[#1D1B20] dark:text-slate-300 border-[#CAC4D0]/60 dark:border-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-700/50'
                 }`}
               >
                 {renderTagIcon(place.icon)}
@@ -146,8 +179,8 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       </div>
 
       {/* 3. People Selector */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-        <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
+        <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider mb-2.5">
           {t.sectionPeople}
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -158,10 +191,11 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
                 key={person.id}
                 type="button"
                 onClick={() => setSelectedPeople(selectedPeople === person.label ? '' : person.label)}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                aria-pressed={isSelected}
+                className={`flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
                   isSelected
-                    ? 'bg-blue-100 dark:bg-blue-900/70 text-blue-800 dark:text-blue-200 border-blue-500 font-semibold'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50'
+                    ? 'bg-blue-100 dark:bg-blue-900/70 text-blue-900 dark:text-blue-100 border-blue-500 font-semibold'
+                    : 'bg-[#F1F5F9] dark:bg-[#0F172A] text-[#1D1B20] dark:text-slate-300 border-[#CAC4D0]/60 dark:border-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-700/50'
                 }`}
               >
                 {renderTagIcon(person.icon)}
@@ -173,8 +207,8 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       </div>
 
       {/* 4. Activities Selector */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-        <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
+        <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider mb-2.5">
           {t.sectionActivity}
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -185,10 +219,11 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
                 key={act.id}
                 type="button"
                 onClick={() => setSelectedActivity(selectedActivity === act.label ? '' : act.label)}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                aria-pressed={isSelected}
+                className={`flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
                   isSelected
-                    ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 border-emerald-500 font-semibold'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50'
+                    ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-100 border-emerald-500 font-semibold'
+                    : 'bg-[#F1F5F9] dark:bg-[#0F172A] text-[#1D1B20] dark:text-slate-300 border-[#CAC4D0]/60 dark:border-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-700/50'
                 }`}
               >
                 {renderTagIcon(act.icon)}
@@ -200,54 +235,84 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       </div>
 
       {/* 5. Date & Time */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2">
-        <div className="flex justify-between items-center">
-          <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60 space-y-3">
+        <div className="flex justify-between items-center gap-2">
+          <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider">
             {t.sectionDateTime}
           </h2>
           <button
             type="button"
-            onClick={() => setIsCustomDateTime(!isCustomDateTime)}
-            className="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 font-medium transition flex items-center gap-1"
+            onClick={handleTogglePastEvent}
+            aria-pressed={isCustomDateTime}
+            className={`text-xs min-h-[36px] px-3 py-1.5 rounded-full font-medium transition flex items-center gap-1.5 ${
+              isCustomDateTime
+                ? 'bg-[#EADDFF] dark:bg-[#581C87] text-[#21005D] dark:text-[#F3E8FF] font-semibold'
+                : 'bg-[#F1F5F9] dark:bg-[#334155] text-[#49454F] dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600'
+            }`}
           >
-            <Clock className="w-3 h-3" />
+            <Clock className="w-3.5 h-3.5" />
             <span>{isCustomDateTime ? t.pastEvent : t.now}</span>
           </button>
         </div>
 
         {isCustomDateTime && (
-          <div className="pt-1">
-            <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+          <div className="pt-1 space-y-2">
+            <p className="text-[11px] text-[#49454F] dark:text-[#94A3B8]">
               {t.customDateLabel}
-            </label>
-            <input
-              type="datetime-local"
-              value={customDateTime}
-              onChange={(e) => setCustomDateTime(e.target.value)}
-              className="w-full p-2 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500 font-mono"
-            />
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-[#49454F] dark:text-[#94A3B8] mb-1">
+                  <Calendar className="w-3 h-3" />
+                  <span>{t.pickDate}</span>
+                </span>
+                <input
+                  type="date"
+                  value={customDate}
+                  onChange={(e) => setCustomDate(e.target.value)}
+                  className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] rounded-xl text-xs border border-[#CAC4D0]/70 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6750A4] dark:focus:ring-[#A855F7] font-mono [color-scheme:light] dark:[color-scheme:dark]"
+                />
+              </label>
+              <label className="block">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-[#49454F] dark:text-[#94A3B8] mb-1">
+                  <Clock className="w-3 h-3" />
+                  <span>{t.pickTime}</span>
+                </span>
+                <input
+                  type="time"
+                  value={customTime}
+                  onChange={(e) => setCustomTime(e.target.value)}
+                  className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] rounded-xl text-xs border border-[#CAC4D0]/70 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6750A4] dark:focus:ring-[#A855F7] font-mono [color-scheme:light] dark:[color-scheme:dark]"
+                />
+              </label>
+            </div>
           </div>
         )}
       </div>
 
       {/* 6. Personal Note */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-        <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+      <div className="md:col-span-2 bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
+        <label
+          htmlFor="moodtrack-note-input"
+          className="block text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider mb-2"
+        >
           {t.sectionNote}
         </label>
         <textarea
+          id="moodtrack-note-input"
           rows={2}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="..."
-          className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"
+          placeholder={t.notePlaceholder}
+          className="w-full p-3 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#49454F]/60 dark:placeholder:text-slate-500 rounded-2xl text-xs border border-[#CAC4D0]/70 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6750A4] dark:focus:ring-[#A855F7] resize-none"
         />
       </div>
 
       {/* 7. Save Button */}
       <button
+        type="button"
         onClick={handleSave}
-        className="w-full bg-purple-700 hover:bg-purple-800 active:scale-[0.98] text-white font-bold py-3.5 px-6 rounded-full shadow-lg flex items-center justify-center space-x-2 transition-all"
+        className="md:col-span-2 w-full min-h-[52px] bg-[#6750A4] hover:bg-[#584292] dark:bg-[#A855F7] dark:hover:bg-[#9333EA] active:scale-[0.99] text-white font-bold py-3.5 px-6 rounded-full shadow-md flex items-center justify-center gap-2 transition-all"
       >
         <Check className="w-4 h-4" />
         <span>{t.btnSave}</span>

@@ -106,6 +106,17 @@ fun HistoryScreen(
         )
     }
 
+    val moodByScore = remember(moods) { moods.associateBy { it.score } }
+    val placeIconByLabel = remember(places) {
+        places.associate { it.label to resolveTagIcon(it.icon) }
+    }
+    val peopleIconByLabel = remember(peopleOptions) {
+        peopleOptions.associate { it.label to resolveTagIcon(it.icon) }
+    }
+    val activityIconByLabel = remember(activities) {
+        activities.associate { it.label to resolveTagIcon(it.icon) }
+    }
+
     val entryTrends = remember(entries, entryMillisMap) {
         val chronoAsc = entries.sortedWith(
             compareBy<MoodEntry> { entryMillisMap[it.id] ?: it.id }
@@ -220,10 +231,10 @@ fun HistoryScreen(
                         entry = entry,
                         eventMillis = entryMillisMap[entry.id] ?: entry.id,
                         trendDirection = entryTrends[entry.id],
-                        moods = moods,
-                        places = places,
-                        peopleOptions = peopleOptions,
-                        activities = activities,
+                        moodObj = moodByScore[entry.score],
+                        placeIcon = placeIconByLabel[entry.place],
+                        peopleIcon = peopleIconByLabel[entry.people],
+                        activityIcon = activityIconByLabel[entry.activity],
                         dateFormatter = cardDateFormatter,
                         zone = zone,
                         onDelete = { onDeleteEntry(entry) }
@@ -278,10 +289,10 @@ fun HistoryScreen(
                             entry = entry,
                             eventMillis = entryMillisMap[entry.id] ?: entry.id,
                             trendDirection = entryTrends[entry.id],
-                            moods = moods,
-                            places = places,
-                            peopleOptions = peopleOptions,
-                            activities = activities,
+                            moodObj = moodByScore[entry.score],
+                            placeIcon = placeIconByLabel[entry.place],
+                            peopleIcon = peopleIconByLabel[entry.people],
+                            activityIcon = activityIconByLabel[entry.activity],
                             dateFormatter = cardDateFormatter,
                             zone = zone,
                             onDelete = { onDeleteEntry(entry) }
@@ -299,15 +310,14 @@ private fun HistoryEntryCard(
     entry: MoodEntry,
     eventMillis: Long,
     trendDirection: EntryTrendDirection?,
-    moods: List<CustomMoodItem>,
-    places: List<CustomTagItem>,
-    peopleOptions: List<CustomTagItem>,
-    activities: List<CustomTagItem>,
+    moodObj: CustomMoodItem?,
+    placeIcon: ImageVector?,
+    peopleIcon: ImageVector?,
+    activityIcon: ImageVector?,
     dateFormatter: DateTimeFormatter,
     zone: ZoneId,
     onDelete: () -> Unit
 ) {
-    val moodObj = moods.find { it.score == entry.score }
     val emoji = moodObj?.emoji ?: "🙂"
     val moodLabel = moodObj?.label ?: "Score: ${entry.score}"
     val isCustomTime = remember(eventMillis, entry.id) {
@@ -316,10 +326,6 @@ private fun HistoryEntryCard(
     val formattedDate = remember(eventMillis, zone, dateFormatter) {
         Instant.ofEpochMilli(eventMillis).atZone(zone).format(dateFormatter)
     }
-
-    val placeIcon = places.find { it.label == entry.place }?.icon?.let { resolveTagIcon(it) }
-    val peopleIcon = peopleOptions.find { it.label == entry.people }?.icon?.let { resolveTagIcon(it) }
-    val activityIcon = activities.find { it.label == entry.activity }?.icon?.let { resolveTagIcon(it) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),

@@ -22,7 +22,7 @@ export const SetupGuide: React.FC = () => {
       step: '01',
       title: `Download the Public-Safe Android Package (v${version})`,
       description:
-        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions, allowBackup disabled), 5 dedicated Stats tabs (Radar & 24h Heatmap, Bar Charts, Calendar, 7-day Predictions, Correlations & Insights), Weighted (Bayesian + recency decay) vs Absolute correlations with Learn More guide, header Streak badge, History 3-entry trend arrows, bundled Plus Jakarta Sans & JetBrains Mono fonts, 18h streak-risk & weekly backup reminders, Privacy Policy, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
+        'This package includes the full 100% offline Kotlin Jetpack Compose app (zero network permissions, allowBackup disabled), startup splash pre-warming for Room SQLite, opt-in offline Auto Backup to scoped MediaStore Downloads/MoodTrack (JSON + CSV, zero broad storage permissions), interactive header Streak & Regularity dialog, 5 dedicated Stats tabs (Radar & 24h Heatmap, Bar Charts, Calendar, 7-day Predictions, Correlations & Insights) with Weighted vs Absolute modes, History 3-entry trend arrows, bundled fonts, 18h streak-risk & weekly backup reminders, Privacy Policy, bilingual README.md, CHANGELOG.md, and release-only GitHub workflow—with NO private keystore or hardcoded passwords inside.',
       action: (
         <button
           onClick={handleDownload}
@@ -86,7 +86,7 @@ git push origin v${version}
     {
       step: 'A',
       title: 'Local Build via Command Line (Terminal)',
-      description: 'You can also compile the Release APK locally from source (with Gradle 8.10.2+):',
+      description: 'You can also compile the Release APK locally from source (with Gradle 9.9.2+):',
       code: 'gradle assembleRelease\n# Output: app/build/outputs/apk/release/',
     },
     {

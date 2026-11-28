@@ -9,14 +9,28 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import com.moodtrack.app.data.AutoBackupManager
 import com.moodtrack.app.data.MoodDatabase
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.NotificationScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
 import java.util.Locale
 
 class MoodTrackApp : Application() {
 
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     val database: MoodDatabase by lazy { MoodDatabase.getDatabase(this) }
+
+    private val _isDatabaseReady = MutableStateFlow(false)
+    val isDatabaseReady: StateFlow<Boolean> = _isDatabaseReady.asStateFlow()
 
     companion object {
         const val REMINDER_CHANNEL_ID = "daily_mood_reminders"
@@ -74,5 +88,30 @@ class MoodTrackApp : Application() {
             times = prefs.reminderTimes,
             enabled = prefs.remindersEnabled
         )
+        AutoBackupManager.syncSchedule(this)
+
+        // Pre-warm Room SQLite database & DAO statements off the main thread
+        // to eliminate cold-query stall on first interaction.
+        applicationScope.launch {
+            try {
+                database.openHelper.writableDatabase
+                val count = database.moodDao().getTotalEntriesCount()
+                if (count > 0 && prefs.lastEntryMillis == 0L) {
+                    val latest = database.moodDao().getAllEntryDatesDesc()
+                        .mapNotNull { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+                        .maxOrNull() ?: 0L
+                    if (latest > 0L) {
+                        prefs.lastEntryMillis = latest
+                    }
+                }
+                if (count > 0 && AutoBackupManager.isBackupOverdue(prefs)) {
+                    AutoBackupManager.runBackup(this@MoodTrackApp, force = false)
+                }
+            } catch (_: Exception) {
+                // Keep startup resilient even if pre-warm query fails
+            } finally {
+                _isDatabaseReady.value = true
+            }
+        }
     }
 }

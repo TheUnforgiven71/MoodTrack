@@ -63,7 +63,7 @@ export const KotlinCodeExplorer: React.FC<KotlinCodeExplorerProps> = ({ initialF
               Android Studio Project Codebase
             </span>
             <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-              <span>Kotlin 2.0</span>
+              <span>Kotlin 2.4</span>
               <span>·</span>
               <span>Jetpack Compose</span>
               <span>·</span>

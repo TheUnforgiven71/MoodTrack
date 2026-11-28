@@ -2,6 +2,24 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
+## [1.0.9] - 2026-11-28
+
+### Added
+- **Opt-In Offline Automatic Backup (`Downloads/MoodTrack`)**: Added `AutoBackupManager` and `AutoBackupWorker` (WorkManager) enabling a daily silent battery-aware check that writes `moodtrack_auto_backup.json` (full settings + localized history) and `moodtrack_auto_history.csv` (history-only snapshot) to scoped `MediaStore.Downloads` (`Downloads/MoodTrack` on Android 10+, or private `App Documents/MoodTrack` on Android 8–9) with zero internet and zero broad storage permissions—plus an on-demand *"Back up now"* action and last-backup timestamp in *Settings*.
+- **Startup Splash Screen & Non-Blocking Room Pre-Warming**: Added a branded splash overlay (`MainActivity.kt`) synced with `MoodTrackApp.isDatabaseReady` that opens SQLite and warms `MoodDao` statements on `Dispatchers.IO` off the main thread for faster first interaction.
+- **Interactive Streak & Regularity Dialog**: Clicking the header streak badge in *Stats* opens a detailed *Streak & Regularity* dialog showing *Current Streak*, *Personal Record*, *Active Days*, today's check-in status, and a direct *"Log mood now"* shortcut when you haven't logged yet today.
+
+### Changed
+- **Automatic Weekly Reminder Coordination**: Enabling *Automatic offline backup* non-destructively pauses the 7-day *Weekly backup reminder* (`AlarmManager`) and automatically restores it when auto-backup is disabled.
+- **Cleaner Header Streak Badge**: Removed the inline best-score text from the *Stats* header pill so it stays compact on all widths while surfacing the full *Personal Record* inside the interactive streak dialog.
+- **Responsive Material 3 Web Preview**: Replaced the fixed phone-bezel wrapper with a full-viewport responsive Material 3 web app backed by `localStorage` persistence and parity across *Log*, *Stats*, *History*, *Settings*, and *Privacy Policy*.
+- **Release Metadata**: Bumped `versionCode` to `10` and `versionName` to `1.0.9`.
+
+### Fixed & Optimized
+- **History Lookup Maps (`HistoryScreen`)**: Pre-computed `associateBy` / `Map` lookups for moods and Place/People/Activity icons via `remember` (`useMemo` in Preview) to eliminate repeated per-card linear scans while scrolling.
+- **Settings Resume Sync & Scoped MediaStore Query**: Refreshed `lastAutoBackupMillis` inside `SettingsScreen`'s `ON_RESUME` lifecycle observer so completed background backups appear immediately, and tightened `AutoBackupManager`'s `MediaStore` `RELATIVE_PATH` filter to match `Downloads/MoodTrack` exactly.
+- **Preview Rendering & Dead Code Purge**: Memoized SVG Bezier evolution paths in `DashboardScreen.tsx`, memoized mood sorting in `EntryScreen.tsx`, aligned numeric timestamp comparison in `App.tsx`, removed unused `MoodDao.deleteById` and unused `record_label` / `record` strings, and purged `664 KB` of unreferenced leftover image assets.
+
 ## [1.0.8] - 2026-11-27
 
 ### Added
@@ -12,6 +30,7 @@ All notable changes to **MoodTrack (Android)** are documented in this file.
 ### Changed
 - **Reorganized Statistics Sub-Navigation (5 Dedicated Tabs)**: Split *Stats* sub-views into a clean 2×2 grid (*Radar & Activity*, *Bar Charts*, *Calendar*, *Predictions*) plus a full-width *Correlations & Insights* tab.
 - **Responsive Header Streak Badge**: Moved the daily streak and personal record from a full-width card into a compact, responsive badge in the right side of the *Stats* header (`MoodTrackRootNavigation.kt`), adapting automatically across screen widths.
+- **Gradle 9 & AGP 9 Build Toolchain Alignment**: Updated the GitHub Actions release workflow to `gradle-version: current`, aligned the Gradle wrapper descriptor to `9.9.2`, and migrated the build setup to Android Gradle Plugin `9.5.0` (built-in Kotlin `2.4.21`), KSP `2.3.14`, Room `2.8.5`, and `kotlinx-serialization-json` `1.13.0`.
 - **Release Metadata**: Bumped `versionCode` to `9` and `versionName` to `1.0.8`.
 
 ### Fixed & Optimized

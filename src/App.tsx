@@ -10,6 +10,7 @@ import {
   INITIAL_MOOD_ENTRIES,
   INITIAL_APP_CONFIG,
   INITIAL_NOTIFICATION_SETTINGS,
+  INITIAL_AUTO_BACKUP_SETTINGS,
   localizeMoods,
   localizeTags,
   localizeEntry,
@@ -22,10 +23,25 @@ import {
   MoodOption,
   TagOption,
   NotificationSettings,
+  AutoBackupSettings,
   AppMetadataConfig,
 } from './types';
-import { Download, Globe, Sparkles, Bell, FileCode, HardDrive } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { generateAndroidProjectZip, downloadBlob } from './utils/zipExporter';
+
+const STORAGE_KEY = 'moodtrack_preview_state_v1';
+
+interface PersistedState {
+  langPref?: LanguagePreference;
+  themeMode?: ThemeMode;
+  entries?: MoodEntry[];
+  moods?: MoodOption[];
+  places?: TagOption[];
+  people?: TagOption[];
+  activities?: TagOption[];
+  notificationSettings?: NotificationSettings;
+  autoBackup?: AutoBackupSettings;
+}
 
 function getSystemLanguage(): Language {
   if (typeof navigator === 'undefined') return 'en';
@@ -37,23 +53,67 @@ function getSystemDarkMode(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+function loadPersistedState(): PersistedState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedState;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [activeSection, setActiveSection] = useState<'simulator' | 'code' | 'setup'>('simulator');
-  const [langPref, setLangPref] = useState<LanguagePreference>('system');
-  const [systemLang, setSystemLang] = useState<Language>(getSystemLanguage);
-  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const initialPersisted = useMemo(() => loadPersistedState(), []);
+  const initialSystemLang = useMemo(() => getSystemLanguage(), []);
+
+  const [activeSection, setActiveSection] = useState<'app' | 'code' | 'setup'>('app');
+  const [langPref, setLangPref] = useState<LanguagePreference>(
+    initialPersisted?.langPref ?? 'system'
+  );
+  const [systemLang, setSystemLang] = useState<Language>(initialSystemLang);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(
+    initialPersisted?.themeMode ?? 'system'
+  );
   const [systemDark, setSystemDark] = useState<boolean>(getSystemDarkMode);
 
   const lang: Language = langPref === 'system' ? systemLang : langPref;
   const resolvedDark: boolean = themeMode === 'system' ? systemDark : themeMode === 'dark';
 
-  const [entries, setEntries] = useState<MoodEntry[]>(INITIAL_MOOD_ENTRIES);
-  const [moods, setMoods] = useState<MoodOption[]>(() => DEFAULT_MOODS[lang]);
-  const [places, setPlaces] = useState<TagOption[]>(() => DEFAULT_PLACES[lang]);
-  const [people, setPeople] = useState<TagOption[]>(() => DEFAULT_PEOPLE[lang]);
-  const [activities, setActivities] = useState<TagOption[]>(() => DEFAULT_ACTIVITIES[lang]);
+  const [entries, setEntries] = useState<MoodEntry[]>(
+    Array.isArray(initialPersisted?.entries)
+      ? initialPersisted.entries
+      : INITIAL_MOOD_ENTRIES
+  );
+  const [moods, setMoods] = useState<MoodOption[]>(() =>
+    Array.isArray(initialPersisted?.moods) && initialPersisted.moods.length > 0
+      ? localizeMoods(initialPersisted.moods, lang)
+      : DEFAULT_MOODS[lang]
+  );
+  const [places, setPlaces] = useState<TagOption[]>(() =>
+    Array.isArray(initialPersisted?.places) && initialPersisted.places.length > 0
+      ? localizeTags(initialPersisted.places, 'places', lang)
+      : DEFAULT_PLACES[lang]
+  );
+  const [people, setPeople] = useState<TagOption[]>(() =>
+    Array.isArray(initialPersisted?.people) && initialPersisted.people.length > 0
+      ? localizeTags(initialPersisted.people, 'people', lang)
+      : DEFAULT_PEOPLE[lang]
+  );
+  const [activities, setActivities] = useState<TagOption[]>(() =>
+    Array.isArray(initialPersisted?.activities) && initialPersisted.activities.length > 0
+      ? localizeTags(initialPersisted.activities, 'activities', lang)
+      : DEFAULT_ACTIVITIES[lang]
+  );
   const [appConfig] = useState<AppMetadataConfig>(INITIAL_APP_CONFIG);
-  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(INITIAL_NOTIFICATION_SETTINGS);
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(
+    initialPersisted?.notificationSettings ?? INITIAL_NOTIFICATION_SETTINGS
+  );
+  const [autoBackup, setAutoBackup] = useState<AutoBackupSettings>(
+    initialPersisted?.autoBackup ?? INITIAL_AUTO_BACKUP_SETTINGS
+  );
   const [selectedCodeFile, setSelectedCodeFile] = useState<string | undefined>();
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -81,6 +141,54 @@ export default function App() {
     setActivities((prev) => localizeTags(prev, 'activities', lang));
   }, [lang]);
 
+  // Silently run overdue daily auto-backup check on startup when opted in
+  useEffect(() => {
+    if (!autoBackup.enabled || entries.length === 0) return;
+    const nowMs = Date.now();
+    const lastBackupMs = autoBackup.lastBackupAt ? Date.parse(autoBackup.lastBackupAt) : 0;
+    const lastModifiedMs = autoBackup.lastDataModifiedAt
+      ? Date.parse(autoBackup.lastDataModifiedAt)
+      : 0;
+    const overdue =
+      !lastBackupMs ||
+      (lastModifiedMs > lastBackupMs && nowMs - lastBackupMs >= 24 * 60 * 60 * 1000);
+    if (overdue) {
+      setAutoBackup((prev) =>
+        prev.enabled ? { ...prev, lastBackupAt: new Date(nowMs).toISOString() } : prev
+      );
+    }
+  }, [autoBackup.enabled, autoBackup.lastBackupAt, autoBackup.lastDataModifiedAt, entries.length]);
+
+  // Persist preview state to localStorage so reloads preserve entries & settings
+  useEffect(() => {
+    try {
+      const payload: PersistedState = {
+        langPref,
+        themeMode,
+        entries,
+        moods,
+        places,
+        people,
+        activities,
+        notificationSettings,
+        autoBackup,
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or private browsing errors
+    }
+  }, [
+    langPref,
+    themeMode,
+    entries,
+    moods,
+    places,
+    people,
+    activities,
+    notificationSettings,
+    autoBackup,
+  ]);
+
   const localizedEntries = useMemo(
     () => entries.map((e) => localizeEntry(e, lang)),
     [entries, lang]
@@ -95,6 +203,11 @@ export default function App() {
     }
   }, [resolvedDark]);
 
+  const markDataModified = () => {
+    const nowIso = new Date().toISOString();
+    setAutoBackup((prev) => ({ ...prev, lastDataModifiedAt: nowIso }));
+  };
+
   // Add entry
   const handleAddEntry = (entry: Omit<MoodEntry, 'id'>) => {
     const newEntry: MoodEntry = {
@@ -102,11 +215,13 @@ export default function App() {
       id: Date.now(),
     };
     setEntries((prev) => [newEntry, ...prev]);
+    markDataModified();
   };
 
   // Delete entry
   const handleDeleteEntry = (id: number) => {
     setEntries((prev) => prev.filter((e) => e.id !== id));
+    markDataModified();
   };
 
   // Restore imported data (JSON or CSV) localized to current app language
@@ -116,6 +231,7 @@ export default function App() {
     places?: TagOption[];
     people?: TagOption[];
     activities?: TagOption[];
+    reminderTimes?: string[];
   }) => {
     if (data.entries && Array.isArray(data.entries)) {
       const normalized = data.entries.map((e) => localizeEntry(e, lang));
@@ -133,6 +249,13 @@ export default function App() {
     if (data.activities && Array.isArray(data.activities)) {
       setActivities(localizeTags(data.activities, 'activities', lang));
     }
+    if (data.reminderTimes && Array.isArray(data.reminderTimes)) {
+      setNotificationSettings((prev) => ({
+        ...prev,
+        times: [...data.reminderTimes!].sort(),
+      }));
+    }
+    markDataModified();
   };
 
   // Reset all to defaults (including system language/theme)
@@ -145,14 +268,22 @@ export default function App() {
     setPeople(DEFAULT_PEOPLE[systemLang]);
     setActivities(DEFAULT_ACTIVITIES[systemLang]);
     setNotificationSettings(INITIAL_NOTIFICATION_SETTINGS);
+    setAutoBackup(INITIAL_AUTO_BACKUP_SETTINGS);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage error
+    }
   };
 
   // Custom additions
   const handleAddCustomMood = (mood: MoodOption) => {
     setMoods((prev) => [...prev, mood]);
+    markDataModified();
   };
   const handleRemoveCustomMood = (index: number) => {
     setMoods((prev) => prev.filter((_, idx) => idx !== index));
+    markDataModified();
   };
 
   const handleAddCustomTag = (type: 'places' | 'people' | 'activities', label: string) => {
@@ -160,12 +291,50 @@ export default function App() {
     if (type === 'places') setPlaces((prev) => [...prev, newTag]);
     if (type === 'people') setPeople((prev) => [...prev, newTag]);
     if (type === 'activities') setActivities((prev) => [...prev, newTag]);
+    markDataModified();
   };
 
   const handleRemoveCustomTag = (type: 'places' | 'people' | 'activities', index: number) => {
     if (type === 'places') setPlaces((prev) => prev.filter((_, idx) => idx !== index));
     if (type === 'people') setPeople((prev) => prev.filter((_, idx) => idx !== index));
     if (type === 'activities') setActivities((prev) => prev.filter((_, idx) => idx !== index));
+    markDataModified();
+  };
+
+  const handleUpdateNotifications = (next: NotificationSettings) => {
+    setNotificationSettings(next);
+    if (next.times.join(',') !== notificationSettings.times.join(',')) {
+      markDataModified();
+    }
+  };
+
+  const handleToggleAutoBackup = (enabled: boolean): boolean => {
+    if (!enabled) {
+      setAutoBackup((prev) => ({ ...prev, enabled: false }));
+      return false;
+    }
+    const lastBackupMs = autoBackup.lastBackupAt ? Date.parse(autoBackup.lastBackupAt) : 0;
+    const lastModifiedMs = autoBackup.lastDataModifiedAt
+      ? Date.parse(autoBackup.lastDataModifiedAt)
+      : 0;
+    const needsInitialBackup =
+      entries.length > 0 && (!lastBackupMs || lastModifiedMs > lastBackupMs);
+    const nextBackupAt = needsInitialBackup ? new Date().toISOString() : autoBackup.lastBackupAt;
+    setAutoBackup((prev) => ({
+      ...prev,
+      enabled: true,
+      lastBackupAt: nextBackupAt,
+    }));
+    return needsInitialBackup;
+  };
+
+  const handleRunAutoBackupNow = (): boolean => {
+    if (entries.length === 0) return false;
+    setAutoBackup((prev) => ({
+      ...prev,
+      lastBackupAt: new Date().toISOString(),
+    }));
+    return true;
   };
 
   // Export full Android Studio Project ZIP
@@ -184,309 +353,94 @@ export default function App() {
     setActiveSection('code');
   };
 
+  if (activeSection === 'app') {
+    return (
+      <AndroidDevice
+        entries={localizedEntries}
+        appConfig={appConfig}
+        settings={notificationSettings}
+        autoBackup={autoBackup}
+        lang={lang}
+        langPref={langPref}
+        onSetLangPref={setLangPref}
+        themeMode={themeMode}
+        resolvedDark={resolvedDark}
+        onSetThemeMode={setThemeMode}
+        moods={moods}
+        places={places}
+        people={people}
+        activities={activities}
+        onAddEntry={handleAddEntry}
+        onDeleteEntry={handleDeleteEntry}
+        onUpdateSettings={handleUpdateNotifications}
+        onToggleAutoBackup={handleToggleAutoBackup}
+        onRunAutoBackupNow={handleRunAutoBackupNow}
+        onImportData={handleImportData}
+        onResetAll={handleResetAll}
+        onViewCode={handleViewCode}
+        onOpenSetup={() => setActiveSection('setup')}
+        onAddCustomMood={handleAddCustomMood}
+        onRemoveCustomMood={handleRemoveCustomMood}
+        onAddCustomTag={handleAddCustomTag}
+        onRemoveCustomTag={handleRemoveCustomTag}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-purple-600 selection:text-white">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-8 px-6 py-3.5">
-        {/* Zone 1: Wordmark + App Icon */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <img
-            src="/android-res/drawable/app_icon.png"
-            alt="MoodTrack"
-            className="w-7 h-7 rounded-lg object-cover shadow-sm"
-          />
-          <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-            MoodTrack
-          </span>
-          <span className="text-xs text-purple-400 font-mono font-bold bg-purple-950/50 px-2 py-0.5 rounded-full border border-purple-800">
-            v{appConfig.versionName}
-          </span>
+      <header className="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveSection('app')}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{lang === 'fr' ? 'Retour à MoodTrack' : 'Back to MoodTrack App'}</span>
+          </button>
+
+          <nav className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveSection('code')}
+              className={`min-h-[32px] px-3 py-1 rounded-lg transition-colors ${
+                activeSection === 'code'
+                  ? 'bg-purple-600 text-white font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {lang === 'fr' ? 'Code Kotlin' : 'Kotlin Codebase'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('setup')}
+              className={`min-h-[32px] px-3 py-1 rounded-lg transition-colors ${
+                activeSection === 'setup'
+                  ? 'bg-purple-600 text-white font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {lang === 'fr' ? 'Build GitHub CI' : 'GitHub CI Build'}
+            </button>
+          </nav>
         </div>
 
-        {/* Zone 2: Nav Links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-400">
-          <button
-            onClick={() => setActiveSection('simulator')}
-            className={`transition-colors whitespace-nowrap shrink-0 ${
-              activeSection === 'simulator'
-                ? 'text-white font-semibold'
-                : 'hover:text-slate-200'
-            }`}
-          >
-            {lang === 'fr' ? 'Simulateur Smartphone' : 'Device Simulator'}
-          </button>
-          <button
-            onClick={() => setActiveSection('code')}
-            className={`transition-colors whitespace-nowrap shrink-0 ${
-              activeSection === 'code'
-                ? 'text-white font-semibold'
-                : 'hover:text-slate-200'
-            }`}
-          >
-            {lang === 'fr' ? 'Code Source Kotlin' : 'Kotlin Codebase'}
-          </button>
-          <button
-            onClick={() => setActiveSection('setup')}
-            className={`transition-colors whitespace-nowrap shrink-0 ${
-              activeSection === 'setup'
-                ? 'text-white font-semibold'
-                : 'hover:text-slate-200'
-            }`}
-          >
-            {lang === 'fr' ? 'Build Automatique GitHub' : 'Build via GitHub CI'}
-          </button>
-        </nav>
-
-        {/* Zone 3: Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={handleDownloadZip}
-            disabled={isExporting}
-            className="px-3.5 py-1.5 text-xs font-semibold text-white bg-purple-600 rounded-lg hover:bg-purple-500 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{isExporting ? 'Packaging...' : 'Download Project (.zip)'}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleDownloadZip}
+          disabled={isExporting}
+          className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-white bg-purple-600 rounded-xl hover:bg-purple-500 transition-colors flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>{isExporting ? 'Packaging...' : 'Download Project (.zip)'}</span>
+        </button>
       </header>
 
-      {/* Mobile Nav Tabs */}
-      <div className="md:hidden flex items-center justify-around bg-slate-900 border-b border-slate-800 p-2 text-xs">
-        <button
-          onClick={() => setActiveSection('simulator')}
-          className={`px-2.5 py-1 rounded-md ${
-            activeSection === 'simulator' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400'
-          }`}
-        >
-          App
-        </button>
-        <button
-          onClick={() => setActiveSection('code')}
-          className={`px-2.5 py-1 rounded-md ${
-            activeSection === 'code' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400'
-          }`}
-        >
-          Kotlin
-        </button>
-        <button
-          onClick={() => setActiveSection('setup')}
-          className={`px-2.5 py-1 rounded-md ${
-            activeSection === 'setup' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400'
-          }`}
-        >
-          Setup
-        </button>
-      </div>
-
-      {/* Main Workspace Body */}
-      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-        {activeSection === 'simulator' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Device Simulator (5 cols on lg) */}
-            <div className="lg:col-span-5 flex justify-center">
-              <AndroidDevice
-                entries={localizedEntries}
-                appConfig={appConfig}
-                settings={notificationSettings}
-                lang={lang}
-                langPref={langPref}
-                onSetLangPref={setLangPref}
-                themeMode={themeMode}
-                resolvedDark={resolvedDark}
-                onSetThemeMode={setThemeMode}
-                moods={moods}
-                places={places}
-                people={people}
-                activities={activities}
-                onAddEntry={handleAddEntry}
-                onDeleteEntry={handleDeleteEntry}
-                onUpdateSettings={setNotificationSettings}
-                onImportData={handleImportData}
-                onResetAll={handleResetAll}
-                onViewCode={handleViewCode}
-                onAddCustomMood={handleAddCustomMood}
-                onRemoveCustomMood={handleRemoveCustomMood}
-                onAddCustomTag={handleAddCustomTag}
-                onRemoveCustomTag={handleRemoveCustomTag}
-              />
-            </div>
-
-            {/* Right Column: Native Kotlin Architecture Insights & Controls (7 cols on lg) */}
-            <div className="lg:col-span-7 space-y-5">
-              {/* Architecture Highlight Card */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src="/android-res/drawable/app_icon.png"
-                      alt="MoodTrack"
-                      className="w-10 h-10 rounded-xl object-cover shadow-sm"
-                    />
-                    <div>
-                      <h2 className="text-base font-bold text-white">
-                        {lang === 'fr'
-                          ? 'Architecture Native Android (Kotlin & Jetpack Compose)'
-                          : 'Native Android Architecture (Kotlin & Jetpack Compose)'}
-                      </h2>
-                      <div className="text-xs text-slate-400">
-                        Version {appConfig.versionName} · Android 15 (API 35) · Jetpack Compose Material 3
-                      </div>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 bg-purple-500/20 text-purple-300 font-mono text-xs rounded-full font-bold">
-                    v{appConfig.versionName}
-                  </span>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed mb-4">
-                  {lang === 'fr'
-                    ? `Application Android 100 % hors ligne (v${appConfig.versionName}) avec support bilingue Français/Anglais, thèmes clair/sombre automatiques, calendrier mensuel, prédictions sur 7 jours, corrélations pondérées & notes hors ligne, polices intégrées, sauvegarde JSON/CSV et alarmes exactes AlarmManager.`
-                    : `100% offline native Android application (v${appConfig.versionName}) featuring bilingual French/English support, automatic light/dark theming, monthly mood calendar, offline 7-day predictions, weighted context & notes correlations, bundled typography, JSON/CSV backup & restore, and exact AlarmManager reminders.`}
-                </p>
-
-                {/* 4 Feature Pillars */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-                  <div className="p-3.5 bg-slate-950/70 rounded-xl border border-slate-800">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-purple-400 mb-1">
-                      <Sparkles className="w-4 h-4" />
-                      <span>
-                        {lang === 'fr'
-                          ? `Version Dynamique ${appConfig.versionName}`
-                          : `Dynamic Version ${appConfig.versionName}`}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-normal">
-                      {lang === 'fr'
-                        ? 'La version dans Réglages/Crédits est liée à BuildConfig.VERSION_NAME dans Kotlin, jamais un texte statique.'
-                        : 'The version in Settings/Credits is dynamically bound to BuildConfig.VERSION_NAME in Kotlin, never hardcoded text.'}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 bg-slate-950/70 rounded-xl border border-slate-800">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 mb-1">
-                      <Bell className="w-4 h-4" />
-                      <span>{lang === 'fr' ? 'Alarmes Exactes (App Fermée)' : 'Exact Alarms (Closed App)'}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-normal">
-                      {lang === 'fr'
-                        ? 'AlarmManager + AlarmReceiver réveillent le téléphone à l\'heure exacte même quand l\'app est fermée des applications récentes.'
-                        : 'AlarmManager + AlarmReceiver wake the device at exact daily hours even after swiping the app out of recents.'}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 bg-slate-950/70 rounded-xl border border-slate-800">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 mb-1">
-                      <HardDrive className="w-4 h-4" />
-                      <span>{lang === 'fr' ? 'Sauvegarde & Restauration' : 'Backup & Restore'}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-normal">
-                      {lang === 'fr'
-                        ? 'Export JSON/CSV et import réel avec restauration automatique des données et choix personnalisés.'
-                        : 'Full JSON/CSV export and import with automatic restoration of logs and custom options.'}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 bg-slate-950/70 rounded-xl border border-slate-800">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-blue-400 mb-1">
-                      <Globe className="w-4 h-4" />
-                      <span>{lang === 'fr' ? 'Langue & Thème Auto Android' : 'Auto Android Theme & Locale'}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-normal">
-                      {lang === 'fr'
-                        ? 'Suit automatiquement la langue (FR/EN) et le thème clair/sombre du système Android, modifiables dans Réglages.'
-                        : 'Automatically follows actual Android system language (FR/EN) and light/dark theme, with overrides in Settings.'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Quick Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
-                  <button
-                    onClick={() => handleViewCode('app/src/main/java/com/moodtrack/app/ui/screens/SettingsScreen.kt')}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
-                  >
-                    <FileCode className="w-3.5 h-3.5 text-purple-400" />
-                    <span>{lang === 'fr' ? 'Voir le code Kotlin de versioning' : 'View Kotlin Version Code'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleViewCode('app/src/main/java/com/moodtrack/app/notifications/NotificationScheduler.kt')}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
-                  >
-                    <Bell className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{lang === 'fr' ? 'Voir le planificateur AlarmManager' : 'View AlarmManager Scheduler'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleDownloadZip}
-                    disabled={isExporting}
-                    className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download Project (.zip)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Live Room Database State Viewer */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <span>{lang === 'fr' ? 'Base de données SQLite Room (État en direct)' : 'Room SQLite Database (Live State)'}</span>
-                  </h3>
-                  <span className="text-xs text-slate-400 font-mono">
-                    {localizedEntries.length} {lang === 'fr' ? 'entrées' : 'entries'}
-                  </span>
-                </div>
-
-                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                  {localizedEntries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="p-2.5 bg-slate-950/60 border border-slate-800/80 rounded-xl flex items-center justify-between text-xs font-mono"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">
-                          {entry.score >= 8 ? '🤩' : entry.score >= 6 ? '🙂' : entry.score >= 4 ? '😐' : '😫'}
-                        </span>
-                        <div>
-                          <div className="text-slate-200 font-semibold">
-                            {new Date(entry.date).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US', {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })} · Score: {entry.score}/10
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {[entry.place, entry.people, entry.activity].filter(Boolean).join(' · ')}
-                            {entry.note && ` — "${entry.note}"`}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">
-                          ID: #{entry.id.toString().slice(-4)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeSection === 'code' && (
-          <KotlinCodeExplorer initialFile={selectedCodeFile} />
-        )}
-
+      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6">
+        {activeSection === 'code' && <KotlinCodeExplorer initialFile={selectedCodeFile} />}
         {activeSection === 'setup' && <SetupGuide />}
       </main>
-
-      {/* Clean Footer */}
-      <footer className="mt-auto border-t border-slate-800 py-4 px-6 text-center text-xs text-slate-500">
-        MoodTrack Native Android (Kotlin &amp; Jetpack Compose) · v{appConfig.versionName} · TheUnforgiven71
-      </footer>
     </div>
   );
 }

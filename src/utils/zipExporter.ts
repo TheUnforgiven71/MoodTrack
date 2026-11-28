@@ -54,7 +54,6 @@ include(":app")
     'build.gradle.kts',
     `plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.ksp) apply false
@@ -76,8 +75,8 @@ android.nonTransitiveRClass=true
   zip.file(
     'gradle/libs.versions.toml',
     `[versions]
-agp = "8.7.2"
-kotlin = "2.0.21"
+agp = "9.5.0"
+kotlin = "2.4.21"
 coreKtx = "1.15.0"
 appcompat = "1.7.0"
 junit = "4.13.2"
@@ -87,9 +86,9 @@ lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.10.01"
 work = "2.10.0"
-room = "2.6.1"
-ksp = "2.0.21-1.0.27"
-serialization = "1.7.3"
+room = "2.8.5"
+ksp = "2.3.14"
+serialization = "1.13.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -109,7 +108,6 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

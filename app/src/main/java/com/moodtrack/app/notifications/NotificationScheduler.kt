@@ -168,7 +168,7 @@ object NotificationScheduler {
         cancelWeeklyBackupReminder(context)
 
         val prefs = PreferencesManager(context)
-        if (!prefs.remindersEnabled || !prefs.weeklyBackupAlertsEnabled) {
+        if (!prefs.remindersEnabled || !prefs.weeklyBackupAlertsEnabled || prefs.autoBackupEnabled) {
             return
         }
 

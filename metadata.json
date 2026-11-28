@@ -1,6 +1,6 @@
 {
   "name": "MoodTrack Native Android (Kotlin & Jetpack Compose)",
-  "description": "MoodTrack v1.0.8 (Kotlin & Jetpack Compose) — 100% offline Android mood tracker with weighted vs absolute context correlations, offline 7-day mood predictions, dedicated stats tabs, history trend indicators, and interactive device simulator.",
+  "description": "MoodTrack v1.0.9 (Kotlin & Jetpack Compose) — 100% offline Android mood tracker with splash pre-warming, opt-in Downloads/MoodTrack auto backup, interactive streak details, weighted correlations, offline 7-day mood predictions, and responsive web preview.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

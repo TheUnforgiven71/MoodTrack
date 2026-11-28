@@ -37,8 +37,8 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
           icon: Download,
           color: 'text-blue-600 dark:text-blue-400',
           bg: 'bg-blue-100 dark:bg-blue-900/40',
-          title: 'Contrôle total par sauvegarde manuelle',
-          body: 'Vos données ne quittent votre appareil que si vous choisissez volontairement d\'exporter un fichier JSON ou CSV local. Les liens externes (GitHub, pages des polices) s\'ouvrent uniquement dans votre navigateur sur action de votre part.',
+          title: 'Sauvegardes locales & liens externes optionnels',
+          body: 'Vos données ne quittent l\'application que si vous exportez un fichier JSON/CSV ou activez la sauvegarde automatique hors ligne limitée exclusivement au dossier propre de MoodTrack dans Downloads/MoodTrack (sans aucune permission d\'accès complet aux fichiers). Les liens externes (GitHub, polices) s\'ouvrent uniquement sur action de votre part.',
         },
         {
           icon: Code2,
@@ -74,8 +74,8 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
           icon: Download,
           color: 'text-blue-600 dark:text-blue-400',
           bg: 'bg-blue-100 dark:bg-blue-900/40',
-          title: 'Manual Backups & Optional External Links',
-          body: 'Your data only leaves the app if you manually export a JSON or CSV backup file. External links (GitHub repository and font author pages) open in your system browser only when tapped and never transmit app data.',
+          title: 'Local Backups & Optional External Links',
+          body: 'Your data only leaves the app if you export a JSON/CSV file or opt in to automatic offline backups scoped exclusively to MoodTrack\'s own folder in Downloads/MoodTrack (requiring zero broad storage permissions). External links (GitHub and font author pages) open in your browser only when tapped and never transmit app data.',
         },
         {
           icon: Code2,
@@ -87,12 +87,12 @@ export const PrivacyPolicyScreen: React.FC<PrivacyPolicyScreenProps> = ({ lang, 
       ];
 
   return (
-    <div className="flex flex-col gap-4 p-4 pb-24 text-slate-800 dark:text-slate-100">
+    <div className="flex flex-col gap-4 p-4 pb-6 text-[#1D1B20] dark:text-[#F8FAFC]">
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition active:scale-95"
+          className="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 rounded-xl bg-white dark:bg-[#1E293B] border border-[#CAC4D0]/60 dark:border-slate-700/60 text-[#1D1B20] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition active:scale-95"
           aria-label={isFr ? 'Retour' : 'Back'}
         >
           <ArrowLeft className="w-4 h-4" />

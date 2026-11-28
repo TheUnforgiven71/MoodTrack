@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag name (e.g. v1.0.8)'
+        description: 'Release tag name (e.g. v1.0.9)'
         required: true
-        default: 'v1.0.8'
+        default: 'v1.0.9'
 
 permissions:
   contents: write
@@ -32,7 +32,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.10.2'
+          gradle-version: 'current'
 
       - name: Prepare Signing Keystore (optional secret override)
         shell: bash

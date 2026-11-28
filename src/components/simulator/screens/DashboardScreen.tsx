@@ -19,14 +19,25 @@ interface DashboardScreenProps {
   moods: MoodOption[];
 }
 
+function toLocalDateInput(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries, moods }) => {
   const t = I18N[lang];
   const summary7d = useMemo(() => generate7DayMoodSummary(entries, lang), [entries, lang]);
   const [timeFilter, setTimeFilter] = useState<'all' | 'today' | 'this_week' | 'this_month' | 'last_30' | 'custom'>('all');
   const [grouping, setGrouping] = useState<'latest' | 'day' | 'week'>('latest');
   const [statsTab, setStatsTab] = useState<'radar' | 'bars' | 'correlations' | 'calendar' | 'predictions'>('radar');
-  const [customStart, setCustomStart] = useState<string>('');
-  const [customEnd, setCustomEnd] = useState<string>('');
+  const [customStart, setCustomStart] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return toLocalDateInput(d);
+  });
+  const [customEnd, setCustomEnd] = useState<string>(() => toLocalDateInput(new Date()));
   const [selectedContrastKey, setSelectedContrastKey] = useState<string | null>(null);
   const [showAllCombos, setShowAllCombos] = useState<boolean>(false);
   const [weightedMode, setWeightedMode] = useState<boolean>(false);
@@ -187,7 +198,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
     }));
   }, [sortedChronological, grouping, lang]);
 
-  const chartSvg = (() => {
+  const chartSvg = useMemo(() => {
     const w = 300;
     const h = 130;
     const padX = 14;
@@ -214,7 +225,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       areaPath = `${linePath} L ${coords[coords.length - 1].x} ${h - padY} L ${coords[0].x} ${h - padY} Z`;
     }
     return { w, h, padX, padY, ch, coords, linePath, areaPath };
-  })();
+  }, [chartPoints]);
 
   const summaryToneStyles = {
     positive: {
@@ -233,14 +244,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       label: 'text-amber-700 dark:text-amber-300',
     },
     neutral: {
-      card: 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700/60',
-      iconWrap: 'bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300',
-      label: 'text-purple-700 dark:text-purple-300',
+      card: 'bg-white dark:bg-[#1E293B] border-[#CAC4D0]/50 dark:border-slate-700/60',
+      iconWrap: 'bg-[#EADDFF] dark:bg-[#581C87] text-[#21005D] dark:text-[#F3E8FF]',
+      label: 'text-[#6750A4] dark:text-[#A855F7]',
     },
   }[summary7d.tone];
 
   return (
-    <div className="flex flex-col gap-4 p-4 pb-24 text-slate-800 dark:text-slate-100">
+    <div className="flex flex-col gap-4 p-4 pb-6 text-[#1D1B20] dark:text-[#F8FAFC]">
       {/* 0. Compact 7-Day Offline Pattern Summary Card */}
       <div className={`px-3.5 py-3 rounded-2xl shadow-sm border flex items-start gap-2.5 ${summaryToneStyles.card}`}>
         <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${summaryToneStyles.iconWrap}`}>
@@ -257,16 +268,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       </div>
 
       {/* 1. Timeframe Filter */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
-        <div className="flex justify-between items-center">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60 space-y-2.5">
+        <div className="flex justify-between items-center gap-2">
+          <label className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider flex items-center gap-1.5">
+            <Filter className="w-3.5 h-3.5 text-[#6750A4] dark:text-[#A855F7]" />
             <span>{t.filterPeriod}</span>
           </label>
           <select
             value={timeFilter}
             onChange={(e) => setTimeFilter(e.target.value as typeof timeFilter)}
-            className="p-1.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 focus:outline-none"
+            className="min-h-[36px] px-2.5 py-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] rounded-xl text-xs font-medium border border-[#CAC4D0]/70 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6750A4] dark:focus:ring-[#A855F7]"
           >
             <option value="all">{t.optAllTime}</option>
             <option value="today">{t.optToday}</option>
@@ -278,9 +289,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         </div>
 
         {timeFilter === 'custom' && (
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#CAC4D0]/40 dark:border-slate-700/60">
             <div>
-              <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-medium text-[#49454F] dark:text-[#94A3B8] mb-0.5">
                 {t.from}
               </label>
               <input
@@ -293,11 +304,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                     setCustomEnd(val);
                   }
                 }}
-                className="w-full p-1.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700"
+                className="w-full min-h-[38px] p-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] rounded-xl text-xs border border-[#CAC4D0]/70 dark:border-slate-700 font-mono [color-scheme:light] dark:[color-scheme:dark]"
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-medium text-[#49454F] dark:text-[#94A3B8] mb-0.5">
                 {t.to}
               </label>
               <input
@@ -310,7 +321,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                     setCustomStart(val);
                   }
                 }}
-                className="w-full p-1.5 bg-slate-50 dark:bg-slate-900 dark:text-slate-100 rounded-xl text-xs border border-slate-200 dark:border-slate-700"
+                className="w-full min-h-[38px] p-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] dark:text-[#F8FAFC] rounded-xl text-xs border border-[#CAC4D0]/70 dark:border-slate-700 font-mono [color-scheme:light] dark:[color-scheme:dark]"
               />
             </div>
           </div>
@@ -318,17 +329,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       </div>
 
       {/* 1.5 Evolution Line Chart (Latest / By Day / By Week) */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-3">
+      <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60 space-y-3">
         <div className="space-y-2">
           <div className="flex justify-between items-center gap-2 flex-wrap">
             <div>
-              <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider">
                 {t.chartEvolution}
               </h2>
               <p className="text-[10px] text-slate-400">{t.scoreOver10}</p>
             </div>
             {latestRecorded && (
-              <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-200 font-mono">
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#EADDFF] dark:bg-[#581C87] text-[#21005D] dark:text-[#F3E8FF] font-mono tabular-nums">
                 {t.latestLabel}: {latestMoodEmoji} {latestRecorded.score}/10 ·{' '}
                 {new Date(latestRecorded.date).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US', {
                   day: '2-digit',
@@ -339,33 +350,36 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               </span>
             )}
           </div>
-          <div className="inline-flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-[11px] font-medium">
+          <div className="inline-flex bg-[#F1F5F9] dark:bg-[#0F172A] p-1 rounded-xl border border-[#CAC4D0]/60 dark:border-slate-700/60 text-[11px] font-medium">
             <button
+              type="button"
               onClick={() => setGrouping('latest')}
-              className={`px-2.5 py-1 rounded-lg transition-all ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition-all ${
                 grouping === 'latest'
-                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-[#6750A4] dark:bg-[#A855F7] text-white shadow-sm font-semibold'
+                  : 'text-[#49454F] dark:text-slate-400'
               }`}
             >
               {t.evoLatest}
             </button>
             <button
+              type="button"
               onClick={() => setGrouping('day')}
-              className={`px-2.5 py-1 rounded-lg transition-all ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition-all ${
                 grouping === 'day'
-                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-[#6750A4] dark:bg-[#A855F7] text-white shadow-sm font-semibold'
+                  : 'text-[#49454F] dark:text-slate-400'
               }`}
             >
               {t.byDay}
             </button>
             <button
+              type="button"
               onClick={() => setGrouping('week')}
-              className={`px-2.5 py-1 rounded-lg transition-all ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition-all ${
                 grouping === 'week'
-                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-[#6750A4] dark:bg-[#A855F7] text-white shadow-sm font-semibold'
+                  : 'text-[#49454F] dark:text-slate-400'
               }`}
             >
               {t.byWeek}
@@ -376,12 +390,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         {chartPoints.length === 0 ? (
           <p className="text-xs text-slate-400 py-6 text-center">{t.noData}</p>
         ) : (
-          <div>
-            <svg viewBox={`0 0 ${chartSvg.w} ${chartSvg.h}`} className="w-full h-36 overflow-visible">
+          <div className="text-[#6750A4] dark:text-[#A855F7]">
+            <svg viewBox={`0 0 ${chartSvg.w} ${chartSvg.h}`} className="w-full h-36 md:h-44 overflow-visible">
               <defs>
                 <linearGradient id="moodEvoFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#A855F7" stopOpacity="0.38" />
-                  <stop offset="100%" stopColor="#A855F7" stopOpacity="0" />
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.32" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
                 </linearGradient>
               </defs>
               {[0, 0.25, 0.5, 0.75, 1].map((step) => {
@@ -404,7 +418,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                 <path
                   d={chartSvg.linePath}
                   fill="none"
-                  stroke="#A855F7"
+                  stroke="currentColor"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
@@ -412,7 +426,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               {chartSvg.coords.map((pt, idx) => (
                 <g key={idx}>
                   <circle cx={pt.x} cy={pt.y} r="4.5" fill="#ffffff" />
-                  <circle cx={pt.x} cy={pt.y} r="3" fill="#A855F7" />
+                  <circle cx={pt.x} cy={pt.y} r="3" fill="currentColor" />
                 </g>
               ))}
             </svg>
@@ -461,7 +475,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       <div
         role="tablist"
         aria-label="Statistics view"
-        className="grid grid-cols-2 gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 text-xs font-medium"
+        className="grid grid-cols-2 md:grid-cols-5 gap-1.5 bg-white dark:bg-[#1E293B] p-1.5 rounded-2xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60 text-xs font-medium"
       >
         {[
           { id: 'radar' as const, label: t.statsTabRadar, Icon: Radar, fullWidth: false },
@@ -474,15 +488,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
           return (
             <button
               key={id}
+              type="button"
               role="tab"
               aria-selected={isSelected}
               onClick={() => setStatsTab(id)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-                fullWidth ? 'col-span-2' : ''
+              className={`min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
+                fullWidth ? 'col-span-2 md:col-span-1' : ''
               } ${
                 isSelected
-                  ? 'bg-purple-700 text-white shadow-sm font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-[#6750A4] dark:bg-[#A855F7] text-white shadow-sm font-semibold'
+                  : 'text-[#49454F] dark:text-slate-400 hover:text-[#1D1B20] dark:hover:text-slate-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -493,53 +508,66 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       </div>
 
       {statsTab === 'radar' && (
-        <>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {/* Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map */}
           <MoodSpiderChart entries={filteredEntries} lang={lang} />
           <DailyActivityHeatmap entries={filteredEntries} lang={lang} />
-        </>
+        </div>
       )}
 
       {statsTab === 'bars' && (
-        <>
-          {/* Tab 2: Bar Charts (Distribution, Weekdays, Correlations) */}
-          {/* 4. Mood Distribution Breakdown */}
-          <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60">
-            <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          {/* Tab 2: Bar Charts (Distribution Donut + Breakdown, Weekdays) */}
+          <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60">
+            <h2 className="text-xs font-semibold text-[#49454F] dark:text-[#94A3B8] uppercase tracking-wider mb-3">
               {t.chartDistribution}
             </h2>
-            <div className="space-y-2 text-xs">
-              {[
-                { label: t.distTop, count: topCount, color: 'bg-emerald-500', barColor: '#10B981' },
-                { label: t.distPos, count: posCount, color: 'bg-blue-500', barColor: '#3B82F6' },
-                { label: t.distNeu, count: neuCount, color: 'bg-amber-500', barColor: '#F59E0B' },
-                { label: t.distDiff, count: diffCount, color: 'bg-rose-500', barColor: '#EF4444' },
-              ].map((item) => {
-                const pct = Math.round((item.count / total) * 100);
-                return (
-                  <div key={item.label} className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                      <span className="flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full ${item.color}`} />
-                        {item.label}
-                      </span>
-                      <span>{item.count}x ({pct}%)</span>
+            <div className="flex items-center gap-4">
+              <MoodDonutChart
+                slices={[
+                  { count: topCount, color: '#10B981' },
+                  { count: posCount, color: '#3B82F6' },
+                  { count: neuCount, color: '#F59E0B' },
+                  { count: diffCount, color: '#EF4444' },
+                ]}
+                hasEntries={filteredEntries.length > 0}
+              />
+
+              <div className="flex-1 space-y-2 text-xs min-w-0">
+                {[
+                  { label: t.distTop, count: topCount, color: 'bg-emerald-500', barColor: '#10B981' },
+                  { label: t.distPos, count: posCount, color: 'bg-blue-500', barColor: '#3B82F6' },
+                  { label: t.distNeu, count: neuCount, color: 'bg-amber-500', barColor: '#F59E0B' },
+                  { label: t.distDiff, count: diffCount, color: 'bg-rose-500', barColor: '#EF4444' },
+                ].map((item) => {
+                  const pct = filteredEntries.length === 0 ? 0 : Math.round((item.count / total) * 100);
+                  return (
+                    <div key={item.label} className="space-y-1">
+                      <div className="flex justify-between text-[11px] font-medium text-[#1D1B20] dark:text-slate-300 gap-2">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${item.color}`} />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span className="shrink-0 font-mono tabular-nums font-bold">
+                          {item.count}x ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-[#F1F5F9] dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%`, backgroundColor: item.barColor }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${pct}%`, backgroundColor: item.barColor }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 
           {/* 5. Weekday Analysis */}
-          <div className="bg-white dark:bg-slate-800 p-4 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/60 space-y-2.5">
-            <div className="flex items-center space-x-2 text-purple-600 dark:text-purple-400">
+          <div className="bg-white dark:bg-[#1E293B] p-4 rounded-3xl shadow-sm border border-[#CAC4D0]/50 dark:border-slate-700/60 space-y-2.5">
+            <div className="flex items-center gap-2 text-[#6750A4] dark:text-[#A855F7]">
               <Calendar className="w-4 h-4" />
               <h2 className="text-xs font-semibold uppercase tracking-wider">
                 {t.weekdayAnalysis}
@@ -555,17 +583,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                   ? parseFloat(avg) >= 7.5
                     ? 'bg-emerald-500'
                     : parseFloat(avg) >= 5.5
-                    ? 'bg-purple-500'
+                    ? 'bg-[#6750A4] dark:bg-[#A855F7]'
                     : 'bg-amber-500'
-                  : 'bg-slate-300 dark:bg-slate-700';
+                  : 'bg-[#F1F5F9] dark:bg-slate-700';
 
                 return (
                   <div key={dayName} className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                    <div className="flex justify-between text-[11px] font-medium text-[#1D1B20] dark:text-slate-300">
                       <span>{dayName}</span>
-                      <span>{avg ? `${avg}/10 (${count}x)` : t.noData}</span>
+                      <span className="font-mono tabular-nums">
+                        {avg ? `${avg}/10 (${count}x)` : t.noData}
+                      </span>
                     </div>
-                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
+                    <div className="w-full h-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] rounded-full overflow-hidden">
                       <div
                         className={`h-full ${colorClass} rounded-full transition-all duration-500`}
                         style={{ width: `${pct}%` }}
@@ -576,7 +606,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
               })}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {statsTab === 'correlations' && (
@@ -609,6 +639,63 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         />
       )}
     </div>
+  );
+};
+
+interface MoodDonutChartProps {
+  slices: { count: number; color: string }[];
+  hasEntries: boolean;
+}
+
+const MoodDonutChart: React.FC<MoodDonutChartProps> = ({ slices, hasEntries }) => {
+  const size = 110;
+  const strokeWidth = 18;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const total = slices.reduce((sum, s) => sum + s.count, 0);
+
+  let cumulativeOffset = 0;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0 -rotate-90"
+      aria-hidden="true"
+    >
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        className="text-[#F1F5F9] dark:text-slate-700"
+      />
+      {hasEntries &&
+        total > 0 &&
+        slices.map((slice, idx) => {
+          if (slice.count <= 0) return null;
+          const dashLen = (slice.count / total) * circumference;
+          const offset = cumulativeOffset;
+          cumulativeOffset += dashLen;
+          return (
+            <circle
+              key={idx}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="none"
+              stroke={slice.color}
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${dashLen} ${circumference}`}
+              strokeDashoffset={-offset}
+              strokeLinecap="butt"
+            />
+          );
+        })}
+    </svg>
   );
 };
 

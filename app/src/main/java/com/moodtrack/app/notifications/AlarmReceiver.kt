@@ -33,7 +33,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
                 }
                 isWeeklyBackup -> {
-                    if (prefs.weeklyBackupAlertsEnabled) {
+                    if (prefs.weeklyBackupAlertsEnabled && !prefs.autoBackupEnabled) {
                         MoodNotificationWorker.showWeeklyBackupNotification(context)
                         NotificationScheduler.scheduleWeeklyBackupReminder(context, forceNextWeek = true)
                     }

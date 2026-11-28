@@ -196,6 +196,22 @@ class PreferencesManager(context: Context) {
         get() = prefs.getLong(KEY_LAST_ENTRY_MILLIS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_ENTRY_MILLIS, value).apply()
 
+    var autoBackupEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, value).apply()
+
+    var lastAutoBackupMillis: Long
+        get() = prefs.getLong(KEY_LAST_AUTO_BACKUP_MILLIS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_AUTO_BACKUP_MILLIS, value).apply()
+
+    var lastDataModifiedMillis: Long
+        get() = prefs.getLong(KEY_LAST_DATA_MODIFIED_MILLIS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, value).apply()
+
+    fun markDataModified(timestampMillis: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, timestampMillis).apply()
+    }
+
     var reminderTimes: List<String>
         get() {
             val raw = prefs.getString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS) ?: DEFAULT_REMINDERS
@@ -203,7 +219,10 @@ class PreferencesManager(context: Context) {
             return raw.split(",").map { it.trim() }.filter { it.contains(":") }.sorted()
         }
         set(value) {
-            prefs.edit().putString(KEY_REMINDER_TIMES, value.distinct().sorted().joinToString(",")).apply()
+            prefs.edit()
+                .putString(KEY_REMINDER_TIMES, value.distinct().sorted().joinToString(","))
+                .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+                .apply()
         }
 
     var scheduledAlarmTimes: List<String>
@@ -224,7 +243,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun saveMoods(items: List<CustomMoodItem>) {
-        prefs.edit().putString(KEY_CUSTOM_MOODS, json.encodeToString(items)).apply()
+        prefs.edit()
+            .putString(KEY_CUSTOM_MOODS, json.encodeToString(items))
+            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+            .apply()
     }
 
     fun getPlaces(isFrench: Boolean): List<CustomTagItem> {
@@ -235,7 +257,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun savePlaces(items: List<CustomTagItem>) {
-        prefs.edit().putString(KEY_CUSTOM_PLACES, json.encodeToString(items)).apply()
+        prefs.edit()
+            .putString(KEY_CUSTOM_PLACES, json.encodeToString(items))
+            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+            .apply()
     }
 
     fun getPeople(isFrench: Boolean): List<CustomTagItem> {
@@ -246,7 +271,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun savePeople(items: List<CustomTagItem>) {
-        prefs.edit().putString(KEY_CUSTOM_PEOPLE, json.encodeToString(items)).apply()
+        prefs.edit()
+            .putString(KEY_CUSTOM_PEOPLE, json.encodeToString(items))
+            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+            .apply()
     }
 
     fun getActivities(isFrench: Boolean): List<CustomTagItem> {
@@ -257,7 +285,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun saveActivities(items: List<CustomTagItem>) {
-        prefs.edit().putString(KEY_CUSTOM_ACTIVITIES, json.encodeToString(items)).apply()
+        prefs.edit()
+            .putString(KEY_CUSTOM_ACTIVITIES, json.encodeToString(items))
+            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+            .apply()
     }
 
     fun migrateActivitiesIfNeeded(isFrench: Boolean) {
@@ -288,8 +319,11 @@ class PreferencesManager(context: Context) {
             .putBoolean(KEY_REMINDERS_ENABLED, true)
             .putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
             .putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
+            .putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
             .putString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS)
             .remove(KEY_LAST_ENTRY_MILLIS)
+            .remove(KEY_LAST_AUTO_BACKUP_MILLIS)
+            .remove(KEY_LAST_DATA_MODIFIED_MILLIS)
             .remove(KEY_CUSTOM_MOODS)
             .remove(KEY_CUSTOM_PLACES)
             .remove(KEY_CUSTOM_PEOPLE)
@@ -304,6 +338,9 @@ class PreferencesManager(context: Context) {
         private const val KEY_REMINDERS_ENABLED = "reminders_enabled"
         private const val KEY_STREAK_ALERTS_ENABLED = "streak_alerts_enabled"
         private const val KEY_WEEKLY_BACKUP_ALERTS_ENABLED = "weekly_backup_alerts_enabled"
+        private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
+        private const val KEY_LAST_AUTO_BACKUP_MILLIS = "last_auto_backup_millis"
+        private const val KEY_LAST_DATA_MODIFIED_MILLIS = "last_data_modified_millis"
         private const val KEY_LAST_ENTRY_MILLIS = "last_entry_millis"
         private const val KEY_REMINDER_TIMES = "reminder_times"
         private const val KEY_SCHEDULED_ALARMS = "scheduled_alarm_times"

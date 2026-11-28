@@ -16,31 +16,39 @@ export const NotificationShade: React.FC<NotificationShadeProps> = ({
   if (!notification) return null;
 
   return (
-    <div className="absolute top-8 left-3 right-3 z-50 animate-in fade-in slide-in-from-top-6 duration-300">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-16 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md z-50 moodtrack-notif-enter"
+    >
       <div
         onClick={() => onActionClick('log_now')}
-        className="bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white rounded-2xl p-3.5 shadow-2xl border border-slate-700/60 ring-1 ring-white/10 cursor-pointer"
+        className="bg-[#1D1B20]/95 dark:bg-[#1E293B]/95 backdrop-blur-md text-white rounded-3xl p-3.5 shadow-2xl border border-[#49454F]/40 dark:border-slate-700/80 ring-1 ring-white/10 cursor-pointer"
       >
         {/* Header row */}
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5">
-            <div className="w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-[10px] text-white">
-              🌿
-            </div>
-            <span className="text-[11px] font-semibold text-slate-200">
+        <div className="flex items-center justify-between mb-1.5 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="/android-res/drawable/app_icon.png"
+              alt="MoodTrack"
+              className="w-5 h-5 rounded-md object-cover shrink-0"
+            />
+            <span className="text-xs font-semibold text-slate-100 truncate">
               MoodTrack
             </span>
-            <span className="text-[10px] text-slate-400">· now</span>
+            <span className="text-[11px] text-slate-400 shrink-0">· {notification.timestamp}</span>
           </div>
 
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={(e) => {
               e.stopPropagation();
               onDismiss();
             }}
-            className="p-1 text-slate-400 hover:text-white rounded-full transition-colors"
+            className="min-w-[36px] min-h-[36px] -mr-1.5 -mt-1 flex items-center justify-center text-slate-400 hover:text-white rounded-full transition-colors"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -49,7 +57,7 @@ export const NotificationShade: React.FC<NotificationShadeProps> = ({
           <h4 className="text-xs font-bold text-white mb-0.5">
             {notification.title}
           </h4>
-          <p className="text-[11px] text-slate-300 leading-snug">
+          <p className="text-xs text-slate-300 leading-snug">
             {notification.body}
           </p>
         </div>

@@ -33,11 +33,17 @@ export interface NotificationSettings {
   vibrateEnabled: boolean;
 }
 
+export interface AutoBackupSettings {
+  enabled: boolean;
+  lastBackupAt: string | null;
+  lastDataModifiedAt: string | null;
+}
+
 export interface AppMetadataConfig {
   appName: string;
   packageName: string;
-  versionName: string; // "1.0.7"
-  versionCode: number; // 8
+  versionName: string; // "1.0.9"
+  versionCode: number; // 10
   buildType: 'debug' | 'release';
   author: string;
   minSdk: number;

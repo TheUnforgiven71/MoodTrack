@@ -38,7 +38,6 @@
     <string name="most_frequent">Most frequent</string>
     <string name="streak_title">Streak &amp; Regularity</string>
     <string name="days_in_a_row">day(s) in a row</string>
-    <string name="record_label">Record : %1$d</string>
     <string name="chart_distribution">Mood Distribution</string>
     <string name="dist_top">Top (8-10)</string>
     <string name="dist_pos">Positive (6-7)</string>
@@ -225,8 +224,21 @@
 
     <string name="weekly_backup_toggle">Weekly backup reminder (7d)</string>
     <string name="weekly_backup_subtitle">Reminder every week to export a manual offline backup</string>
+    <string name="weekly_backup_paused_subtitle">Paused while automatic offline backup is enabled</string>
     <string name="weekly_backup_reminder_title">Time for a MoodTrack backup</string>
     <string name="weekly_backup_reminder_body">It has been a week! Export a manual offline JSON or CSV backup in Settings.</string>
+
+    <string name="auto_backup_toggle">Automatic offline backup</string>
+    <string name="auto_backup_subtitle">Daily silent JSON &amp; CSV snapshot when new entries exist (no internet, no broad file access)</string>
+    <string name="auto_backup_destination">Folder: %1$s</string>
+    <string name="auto_backup_formats">JSON + CSV</string>
+    <string name="auto_backup_last">Last backup: %1$s</string>
+    <string name="auto_backup_never">Not yet backed up</string>
+    <string name="auto_backup_now">Back up now</string>
+    <string name="auto_backup_running">Backing up…</string>
+    <string name="toast_auto_backup_done">Auto backup updated in %1$s</string>
+    <string name="toast_auto_backup_empty">Log at least one entry before backing up</string>
+    <string name="toast_auto_backup_error">Could not save automatic backup</string>
 
     <string name="font_credits_title">Bundled Fonts</string>
     <string name="font_link_label">View font</string>
@@ -241,8 +253,17 @@
     <string name="privacy_section2_body">MoodTrack requests no network permissions (INTERNET removed). No data is ever transmitted to cloud servers, analytics providers, crash trackers, or third parties.</string>
     <string name="privacy_section3_title">On-Device Reminders &amp; Insights</string>
     <string name="privacy_section3_body">Daily check-ins, 18-hour streak-risk alerts, weekly backup reminders, and 7-day pattern summaries run entirely offline on your device via Android AlarmManager.</string>
-    <string name="privacy_section4_title">Manual Backups &amp; Optional External Links</string>
-    <string name="privacy_section4_body">Your data only leaves the app if you manually export a JSON or CSV backup file. External links (GitHub repository and font author pages) open in your system browser only when tapped and never transmit app data.</string>
+    <string name="privacy_section4_title">Local Backups &amp; Optional External Links</string>
+    <string name="privacy_section4_body">Your data only leaves the app if you export a JSON/CSV file or opt in to automatic offline backups scoped exclusively to MoodTrack\'s own folder in Downloads/MoodTrack (requiring zero broad storage permissions). External links (GitHub and font author pages) open in your browser only when tapped and never transmit app data.</string>
     <string name="privacy_section5_title">100% Open Source &amp; Fair Use</string>
     <string name="privacy_section5_body">MoodTrack is 100% open source and its code can be freely reviewed on GitHub. This app is completely free to use—please do not use it for profit, and do not reuse all or part of it without asking permission and giving proper credit.</string>
+
+    <string name="splash_initializing">Preparing your journal…</string>
+    <string name="streak_current">Current streak</string>
+    <string name="streak_best">Personal record</string>
+    <string name="streak_total_days">Active days</string>
+    <string name="streak_logged_today">Checked in today</string>
+    <string name="streak_not_logged_today">Not logged yet today</string>
+    <string name="streak_log_now">Log mood now</string>
+    <string name="btn_close">Close</string>
 </resources>

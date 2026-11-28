@@ -24,9 +24,6 @@ interface MoodDao {
     @Delete
     suspend fun deleteEntry(entry: MoodEntry)
 
-    @Query("DELETE FROM mood_entries WHERE id = :id")
-    suspend fun deleteById(id: Long)
-
     @Query("SELECT COUNT(*) FROM mood_entries")
     suspend fun getTotalEntriesCount(): Int
 
