@@ -134,6 +134,27 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
     })
   );
 
+  // Add README screenshot PNGs from public/docs/screenshots/
+  const SCREENSHOT_ASSETS = [
+    'docs/screenshots/tab_log.png',
+    'docs/screenshots/tab_stats.png',
+    'docs/screenshots/tab_history.png',
+    'docs/screenshots/tab_settings.png',
+  ];
+  await Promise.all(
+    SCREENSHOT_ASSETS.map(async (relPath) => {
+      try {
+        const res = await fetch(`/${relPath}`);
+        if (res.ok) {
+          const buf = await res.arrayBuffer();
+          zip.file(relPath, buf);
+        }
+      } catch {
+        // Ignore fetch errors in non-browser environments
+      }
+    })
+  );
+
   return await zip.generateAsync({ type: 'blob' });
 }
 

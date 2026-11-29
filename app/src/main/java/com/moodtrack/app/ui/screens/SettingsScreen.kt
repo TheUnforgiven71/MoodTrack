@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -69,6 +70,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +100,6 @@ import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -125,6 +126,7 @@ fun SettingsScreen(
     onResetAll: () -> Unit,
     onShowMessage: (String) -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
+    onReplayTutorial: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -138,20 +140,20 @@ fun SettingsScreen(
     var lastAutoBackupMillis by remember { mutableLongStateOf(prefs.lastAutoBackupMillis) }
     var isRunningAutoBackup by remember { mutableStateOf(false) }
     var reminderTimes by remember { mutableStateOf(prefs.reminderTimes) }
-    var selectedHour by remember { mutableIntStateOf(12) }
-    var selectedMinute by remember { mutableIntStateOf(0) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
+    var selectedHour by rememberSaveable { mutableIntStateOf(12) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(0) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
 
     // Custom options inputs
-    var newMoodEmoji by remember { mutableStateOf("🤩") }
-    var newMoodLabel by remember { mutableStateOf("") }
-    var newMoodScore by remember { mutableIntStateOf(10) }
+    var newMoodEmoji by rememberSaveable { mutableStateOf("🤩") }
+    var newMoodLabel by rememberSaveable { mutableStateOf("") }
+    var newMoodScore by rememberSaveable { mutableIntStateOf(10) }
     var scoreMenuExpanded by remember { mutableStateOf(false) }
 
-    var newPlaceLabel by remember { mutableStateOf("") }
-    var newPeopleLabel by remember { mutableStateOf("") }
-    var newActivityLabel by remember { mutableStateOf("") }
+    var newPlaceLabel by rememberSaveable { mutableStateOf("") }
+    var newPeopleLabel by rememberSaveable { mutableStateOf("") }
+    var newActivityLabel by rememberSaveable { mutableStateOf("") }
 
     val appVersionName: String = BuildConfig.VERSION_NAME
     val exportedMsg = stringResource(R.string.toast_exported)
@@ -194,13 +196,6 @@ fun SettingsScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val jsonSerializer = remember {
-        Json {
-            prettyPrint = true
-            ignoreUnknownKeys = true
-        }
     }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
@@ -269,9 +264,9 @@ fun SettingsScreen(
                     runCatching {
                         when {
                             trimmedContent.startsWith("{") ->
-                                jsonSerializer.decodeFromString<MoodBackupPayload>(trimmedContent)
+                                AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(trimmedContent)
                             trimmedContent.startsWith("[") ->
-                                MoodBackupPayload(entries = jsonSerializer.decodeFromString<List<MoodEntry>>(trimmedContent))
+                                MoodBackupPayload(entries = AutoBackupManager.backupJson.decodeFromString<List<MoodEntry>>(trimmedContent))
                             else -> {
                                 val dataLines = trimmedContent.lines()
                                     .drop(1)
@@ -1143,6 +1138,21 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.privacy_policy_btn))
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onReplayTutorial,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Explore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.tutorial_replay_btn))
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

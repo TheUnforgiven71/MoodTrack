@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,11 +80,11 @@ fun EntryScreen(
 ) {
     val sortedMoods = remember(moods) { moods.sortedByDescending { it.score } }
 
-    var selectedScore by remember { mutableIntStateOf(sortedMoods.find { it.score == 8 }?.score ?: sortedMoods.firstOrNull()?.score ?: 8) }
-    var selectedPlace by remember { mutableStateOf(places.firstOrNull()?.label ?: "") }
-    var selectedPeople by remember { mutableStateOf(peopleOptions.firstOrNull()?.label ?: "") }
-    var selectedActivity by remember { mutableStateOf(activities.firstOrNull()?.label ?: "") }
-    var note by remember { mutableStateOf("") }
+    var selectedScore by rememberSaveable { mutableIntStateOf(sortedMoods.find { it.score == 8 }?.score ?: sortedMoods.firstOrNull()?.score ?: 8) }
+    var selectedPlace by rememberSaveable { mutableStateOf(places.firstOrNull()?.label ?: "") }
+    var selectedPeople by rememberSaveable { mutableStateOf(peopleOptions.firstOrNull()?.label ?: "") }
+    var selectedActivity by rememberSaveable { mutableStateOf(activities.firstOrNull()?.label ?: "") }
+    var note by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(places) {
         if (selectedPlace.isNotBlank() && places.none { it.label == selectedPlace }) {
@@ -100,13 +102,24 @@ fun EntryScreen(
         }
     }
 
-    var isCustomDateTime by remember { mutableStateOf(false) }
-    var customDate by remember { mutableStateOf(LocalDate.now()) }
-    var customTime by remember { mutableStateOf(LocalTime.now().withSecond(0).withNano(0)) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    val localDateSaver = remember {
+        Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
+    }
+    val localTimeSaver = remember {
+        Saver<LocalTime, String>(save = { it.toString() }, restore = { LocalTime.parse(it) })
+    }
+    var isCustomDateTime by rememberSaveable { mutableStateOf(false) }
+    var customDate by rememberSaveable(stateSaver = localDateSaver) { mutableStateOf(LocalDate.now()) }
+    var customTime by rememberSaveable(stateSaver = localTimeSaver) {
+        mutableStateOf(LocalTime.now().withSecond(0).withNano(0))
+    }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
 
-    val selectedMoodObj = sortedMoods.find { it.score == selectedScore } ?: sortedMoods.firstOrNull()
+    val selectedMoodObj = remember(sortedMoods, selectedScore) {
+        sortedMoods.find { it.score == selectedScore } ?: sortedMoods.firstOrNull()
+    }
+    val moodRows = remember(sortedMoods) { sortedMoods.chunked(5) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
@@ -168,7 +181,7 @@ fun EntryScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
 
-                sortedMoods.chunked(5).forEach { rowMoods ->
+                moodRows.forEach { rowMoods ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)

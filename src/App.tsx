@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AndroidDevice } from './components/simulator/AndroidDevice';
 import { KotlinCodeExplorer } from './components/code/KotlinCodeExplorer';
 import { SetupGuide } from './components/setup/SetupGuide';
@@ -41,6 +41,7 @@ interface PersistedState {
   activities?: TagOption[];
   notificationSettings?: NotificationSettings;
   autoBackup?: AutoBackupSettings;
+  hasSeenTutorial?: boolean;
 }
 
 function getSystemLanguage(): Language {
@@ -114,6 +115,9 @@ export default function App() {
   const [autoBackup, setAutoBackup] = useState<AutoBackupSettings>(
     initialPersisted?.autoBackup ?? INITIAL_AUTO_BACKUP_SETTINGS
   );
+  const [hasSeenTutorial, setHasSeenTutorial] = useState<boolean>(
+    initialPersisted?.hasSeenTutorial ?? false
+  );
   const [selectedCodeFile, setSelectedCodeFile] = useState<string | undefined>();
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -172,6 +176,7 @@ export default function App() {
         activities,
         notificationSettings,
         autoBackup,
+        hasSeenTutorial,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -187,6 +192,7 @@ export default function App() {
     activities,
     notificationSettings,
     autoBackup,
+    hasSeenTutorial,
   ]);
 
   const localizedEntries = useMemo(
@@ -269,6 +275,7 @@ export default function App() {
     setActivities(DEFAULT_ACTIVITIES[systemLang]);
     setNotificationSettings(INITIAL_NOTIFICATION_SETTINGS);
     setAutoBackup(INITIAL_AUTO_BACKUP_SETTINGS);
+    setHasSeenTutorial(false);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -360,6 +367,8 @@ export default function App() {
         appConfig={appConfig}
         settings={notificationSettings}
         autoBackup={autoBackup}
+        hasSeenTutorial={hasSeenTutorial}
+        onMarkTutorialSeen={() => setHasSeenTutorial(true)}
         lang={lang}
         langPref={langPref}
         onSetLangPref={setLangPref}

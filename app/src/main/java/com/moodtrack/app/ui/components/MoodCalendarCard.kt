@@ -68,7 +68,8 @@ private data class CalendarDayEntryItem(
     val entry: MoodEntry,
     val timeText: String,
     val emoji: String,
-    val label: String
+    val label: String,
+    val tags: List<String>
 )
 
 private data class CalendarDaySummary(
@@ -80,6 +81,16 @@ private data class CalendarDaySummary(
     val label: String,
     val entries: List<CalendarDayEntryItem>
 )
+
+private val CALENDAR_LEGEND_ITEMS = listOf(
+    "8–10" to Color(0xFF10B981),
+    "6–7" to Color(0xFF3B82F6),
+    "4–5" to Color(0xFFF59E0B),
+    "1–3" to Color(0xFFEF4444)
+)
+
+private fun findNearestMood(moods: List<CustomMoodItem>, score: Int): CustomMoodItem? =
+    moods.find { it.score == score } ?: moods.minByOrNull { abs(it.score - score) }
 
 private fun calendarScoreColor(score: Int): Color = when {
     score >= 8 -> Color(0xFF10B981)
@@ -105,9 +116,6 @@ fun MoodCalendarCard(
     val locale = remember(isFrench) { if (isFrench) Locale.FRENCH else Locale.ENGLISH }
     val isCurrentMonth = displayedMonth == currentMonth
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
-
-    fun findMood(score: Int): CustomMoodItem? =
-        moods.find { it.score == score } ?: moods.minByOrNull { abs(it.score - score) }
 
     val parsedEntries = remember(entries, zone) {
         entries.mapNotNull { entry ->
@@ -147,14 +155,15 @@ fun MoodCalendarCard(
                 }
             }
 
-            val matchedPrimary = findMood(primaryScore)
+            val matchedPrimary = findNearestMood(moods, primaryScore)
             val detailedEntries = latestFirst.map { (entry, zdt) ->
-                val matched = findMood(entry.score)
+                val matched = findNearestMood(moods, entry.score)
                 CalendarDayEntryItem(
                     entry = entry,
                     timeText = zdt.format(timeFormatter),
                     emoji = matched?.emoji ?: "🙂",
-                    label = matched?.label ?: "${entry.score}/10"
+                    label = matched?.label ?: "${entry.score}/10",
+                    tags = listOf(entry.place, entry.people, entry.activity).filter { it.isNotBlank() }
                 )
             }
 
@@ -173,7 +182,7 @@ fun MoodCalendarCard(
     val loggedDaysCount = dayMap.size
     val monthAvg = remember(dayMap) {
         if (dayMap.isEmpty()) null
-        else dayMap.values.map { it.avgScore }.average()
+        else dayMap.values.sumOf { it.avgScore } / dayMap.size
     }
 
     val monthTitle = remember(displayedMonth, locale) {
@@ -182,15 +191,16 @@ fun MoodCalendarCard(
         "$mName ${displayedMonth.year}"
     }
 
-    val weekdayHeaders = listOf(
-        stringResource(R.string.calendar_mon_short),
-        stringResource(R.string.calendar_tue_short),
-        stringResource(R.string.calendar_wed_short),
-        stringResource(R.string.calendar_thu_short),
-        stringResource(R.string.calendar_fri_short),
-        stringResource(R.string.calendar_sat_short),
-        stringResource(R.string.calendar_sun_short)
-    )
+    val monShort = stringResource(R.string.calendar_mon_short)
+    val tueShort = stringResource(R.string.calendar_tue_short)
+    val wedShort = stringResource(R.string.calendar_wed_short)
+    val thuShort = stringResource(R.string.calendar_thu_short)
+    val friShort = stringResource(R.string.calendar_fri_short)
+    val satShort = stringResource(R.string.calendar_sat_short)
+    val sunShort = stringResource(R.string.calendar_sun_short)
+    val weekdayHeaders = remember(monShort, tueShort, wedShort, thuShort, friShort, satShort, sunShort) {
+        listOf(monShort, tueShort, wedShort, thuShort, friShort, satShort, sunShort)
+    }
 
     val firstOfMonth = displayedMonth.atDay(1)
     val startOffset = firstOfMonth.dayOfWeek.value - 1
@@ -551,8 +561,7 @@ fun MoodCalendarCard(
 
                         activeSummary.entries.forEach { item ->
                             val itemColor = calendarScoreColor(item.entry.score)
-                            val tags = listOf(item.entry.place, item.entry.people, item.entry.activity)
-                                .filter { it.isNotBlank() }
+                            val tags = item.tags
 
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -713,12 +722,7 @@ fun MoodCalendarCard(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf(
-                    "8–10" to Color(0xFF10B981),
-                    "6–7" to Color(0xFF3B82F6),
-                    "4–5" to Color(0xFFF59E0B),
-                    "1–3" to Color(0xFFEF4444)
-                ).forEach { (range, color) ->
+                CALENDAR_LEGEND_ITEMS.forEach { (range, color) ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)

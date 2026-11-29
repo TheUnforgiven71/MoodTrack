@@ -9,11 +9,8 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.moodtrack.app.BuildConfig
 import com.moodtrack.app.MoodTrackApp
 import com.moodtrack.app.notifications.AutoBackupWorker
@@ -41,7 +38,6 @@ object AutoBackupManager {
     const val AUTO_BACKUP_CSV_FILE = "moodtrack_auto_history.csv"
 
     private const val WORK_NAME_PERIODIC = "moodtrack_auto_backup_daily"
-    private const val WORK_NAME_IMMEDIATE = "moodtrack_auto_backup_immediate"
     private const val OVERDUE_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
     val backupJson = Json {
@@ -113,21 +109,7 @@ object AutoBackupManager {
     }
 
     fun cancelDailyCheck(context: Context) {
-        val wm = WorkManager.getInstance(context)
-        wm.cancelUniqueWork(WORK_NAME_PERIODIC)
-        wm.cancelUniqueWork(WORK_NAME_IMMEDIATE)
-    }
-
-    fun triggerImmediateCheck(context: Context, force: Boolean = false) {
-        val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
-            .setInputData(workDataOf(AutoBackupWorker.KEY_FORCE to force))
-            .build()
-
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            WORK_NAME_IMMEDIATE,
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
+        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME_PERIODIC)
     }
 
     fun syncSchedule(context: Context) {

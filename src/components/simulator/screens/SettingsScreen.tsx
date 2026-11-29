@@ -26,6 +26,7 @@ import {
   ShieldAlert,
   Info,
   Wrench,
+  Compass,
 } from 'lucide-react';
 import { renderTagIcon } from '../tagIcons';
 
@@ -51,6 +52,7 @@ interface SettingsScreenProps {
   onTriggerTestStreakNotification: () => void;
   onTriggerTestWeeklyBackupNotification: () => void;
   onOpenPrivacyPolicy: () => void;
+  onReplayTutorial?: () => void;
   onImportData: (data: {
     entries?: MoodEntry[];
     moods?: MoodOption[];
@@ -90,6 +92,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onTriggerTestStreakNotification,
   onTriggerTestWeeklyBackupNotification,
   onOpenPrivacyPolicy,
+  onReplayTutorial,
   onImportData,
   onResetAll,
   onShowToast,
@@ -920,6 +923,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <Info className="w-3.5 h-3.5" />
             <span>{t.privacyPolicyBtn}</span>
           </button>
+
+          {onReplayTutorial && (
+            <button
+              type="button"
+              onClick={onReplayTutorial}
+              className="min-h-[42px] py-2 px-3 bg-[#EADDFF]/55 dark:bg-[#581C87]/40 hover:bg-[#EADDFF]/80 dark:hover:bg-[#581C87]/60 text-[#21005D] dark:text-[#F3E8FF] border border-[#6750A4]/30 dark:border-[#A855F7]/40 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.99]"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>{t.tutorialReplayBtn}</span>
+            </button>
+          )}
 
           <a
             href="https://github.com/TheUnforgiven71/MoodTrack"

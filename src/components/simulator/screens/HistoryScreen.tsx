@@ -56,17 +56,16 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
     const map = new Map<
       number,
-      { direction: 'up' | 'down' | 'stable'; prevAvg: number; count: number }
+      { direction: 'up' | 'down' | 'stable'; prevScore: number }
     >();
 
     chronoAsc.forEach((entry, idx) => {
       if (idx === 0) return;
-      const prev = chronoAsc.slice(Math.max(0, idx - 3), idx);
-      const prevAvg = prev.reduce((sum, item) => sum + item.score, 0) / prev.length;
-      const diff = entry.score - prevAvg;
+      const prevScore = chronoAsc[idx - 1].score;
+      const diff = entry.score - prevScore;
       const direction: 'up' | 'down' | 'stable' =
-        diff >= 0.5 ? 'up' : diff <= -0.5 ? 'down' : 'stable';
-      map.set(entry.id, { direction, prevAvg, count: prev.length });
+        diff >= 2 ? 'up' : diff <= -2 ? 'down' : 'stable';
+      map.set(entry.id, { direction, prevScore });
     });
 
     return map;
@@ -120,8 +119,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     const trend = entryTrends.get(entry.id);
     const trendTooltip = trend
       ? lang === 'fr'
-        ? `Score ${entry.score}/10 vs moy. ${trend.count} préc. (${trend.prevAvg.toFixed(1)}/10)`
-        : `Score ${entry.score}/10 vs last ${trend.count} avg (${trend.prevAvg.toFixed(1)}/10)`
+        ? `Score ${entry.score}/10 vs saisie préc. (${trend.prevScore}/10)`
+        : `Score ${entry.score}/10 vs previous entry (${trend.prevScore}/10)`
       : undefined;
 
     return (
@@ -216,21 +215,27 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   // Grouped entries preserving newest-first insertion order via Map
   const groups = useMemo(() => {
-    const result = new Map<string, MoodEntry[]>();
+    const result = new Map<string, { label: string; items: MoodEntry[] }>();
     if (grouping === 'all') return result;
     sorted.forEach((e) => {
       const d = new Date(entryMillisMap.get(e.id) ?? e.id);
-      const key =
-        grouping === 'day'
+      const isDay = grouping === 'day';
+      const key = isDay
+        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        : getWeekKey(d);
+      let group = result.get(key);
+      if (!group) {
+        const label = isDay
           ? d.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
             })
-          : getWeekKey(d);
-      const list = result.get(key) || [];
-      list.push(e);
-      result.set(key, list);
+          : key;
+        group = { label, items: [] };
+        result.set(key, group);
+      }
+      group.items.push(e);
     });
     return result;
   }, [sorted, entryMillisMap, grouping, lang]);
@@ -294,7 +299,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{sorted.map(renderCard)}</div>
       ) : (
         <div className="space-y-4">
-          {Array.from(groups.entries()).map(([groupKey, groupEntries]) => {
+          {Array.from(groups.entries()).map(([groupKey, group]) => {
+            const groupEntries = group.items;
             const groupAvg = (
               groupEntries.reduce((acc, curr) => acc + curr.score, 0) / groupEntries.length
             ).toFixed(1);
@@ -304,7 +310,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <div className="flex justify-between items-center pt-2 pb-1 border-b border-[#CAC4D0]/60 dark:border-slate-700/60">
                   <h3 className="text-xs font-bold text-[#6750A4] dark:text-[#A855F7] capitalize flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
-                    <span>{groupKey}</span>
+                    <span>{group.label}</span>
                   </h3>
                   <span className="text-[11px] font-bold text-[#49454F] dark:text-slate-300 bg-[#F1F5F9] dark:bg-[#1E293B] px-2.5 py-0.5 rounded-md tabular-nums">
                     {t.avgPrefix}: {groupAvg}/10

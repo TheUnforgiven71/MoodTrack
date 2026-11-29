@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ fun HistoryScreen(
     onDeleteEntry: (MoodEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var grouping by remember { mutableStateOf(HistoryGrouping.ALL) }
+    var grouping by rememberSaveable { mutableStateOf(HistoryGrouping.ALL) }
     val configuration = LocalConfiguration.current
     val locale = remember(configuration) {
         ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
@@ -124,12 +125,11 @@ fun HistoryScreen(
         )
         val map = mutableMapOf<Long, EntryTrendDirection>()
         for (idx in 1 until chronoAsc.size) {
-            val fromIdx = (idx - 3).coerceAtLeast(0)
-            val prevAvg = chronoAsc.subList(fromIdx, idx).map { it.score }.average()
-            val diff = chronoAsc[idx].score - prevAvg
+            val prevScore = chronoAsc[idx - 1].score
+            val diff = chronoAsc[idx].score - prevScore
             map[chronoAsc[idx].id] = when {
-                diff >= 0.5 -> EntryTrendDirection.UP
-                diff <= -0.5 -> EntryTrendDirection.DOWN
+                diff >= 2 -> EntryTrendDirection.UP
+                diff <= -2 -> EntryTrendDirection.DOWN
                 else -> EntryTrendDirection.STABLE
             }
         }
@@ -155,6 +155,12 @@ fun HistoryScreen(
                 result.getOrPut(key) { mutableListOf() }.add(entry)
             }
             result
+        }
+    }
+
+    val groupAverages: Map<String, String> = remember(groupedEntries) {
+        groupedEntries.mapValues { (_, list) ->
+            String.format(Locale.US, "%.1f", list.map { it.score }.average())
         }
     }
 
@@ -244,7 +250,7 @@ fun HistoryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 groupedEntries.forEach { (groupKey, groupList) ->
-                    val groupAvg = String.format(Locale.US, "%.1f", groupList.map { it.score }.average())
+                    val groupAvg = groupAverages[groupKey] ?: "0.0"
                     item(key = "header_$groupKey") {
                         Column(modifier = Modifier.padding(top = 6.dp)) {
                             Row(

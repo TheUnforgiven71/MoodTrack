@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +88,7 @@ class MainActivity : AppCompatActivity() {
             val initialTab by requestedTabState
             val tabRequestKey by tabRequestKeyState
             val isDatabaseReady by moodTrackApp.isDatabaseReady.collectAsState()
-            var minSplashElapsed by remember { mutableStateOf(false) }
+            var minSplashElapsed by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 delay(420L)
@@ -125,7 +126,8 @@ class MainActivity : AppCompatActivity() {
                                 MoodTrackApp.createNotificationChannels(this@MainActivity)
                             },
                             initialTab = initialTab,
-                            tabRequestKey = tabRequestKey
+                            tabRequestKey = tabRequestKey,
+                            isSplashVisible = showSplash
                         )
 
                         AnimatedVisibility(

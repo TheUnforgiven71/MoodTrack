@@ -208,6 +208,10 @@ class PreferencesManager(context: Context) {
         get() = prefs.getLong(KEY_LAST_DATA_MODIFIED_MILLIS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, value).apply()
 
+    var hasSeenTutorial: Boolean
+        get() = prefs.getBoolean(KEY_HAS_SEEN_TUTORIAL, false)
+        set(value) = prefs.edit().putBoolean(KEY_HAS_SEEN_TUTORIAL, value).apply()
+
     fun markDataModified(timestampMillis: Long = System.currentTimeMillis()) {
         prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, timestampMillis).apply()
     }
@@ -291,8 +295,8 @@ class PreferencesManager(context: Context) {
             .apply()
     }
 
-    fun migrateActivitiesIfNeeded(isFrench: Boolean) {
-        if (prefs.getBoolean(KEY_MIGRATED_ACTIVITIES_V105, false)) return
+    fun migrateActivitiesIfNeeded(isFrench: Boolean): Boolean {
+        if (prefs.getBoolean(KEY_MIGRATED_ACTIVITIES_V105, false)) return false
         val raw = prefs.getString(KEY_CUSTOM_ACTIVITIES, null)
         if (raw != null) {
             val parsed = runCatching { json.decodeFromString<List<CustomTagItem>>(raw) }.getOrNull()
@@ -310,6 +314,7 @@ class PreferencesManager(context: Context) {
             }
         }
         prefs.edit().putBoolean(KEY_MIGRATED_ACTIVITIES_V105, true).apply()
+        return true
     }
 
     fun resetDefaults() {
@@ -320,6 +325,7 @@ class PreferencesManager(context: Context) {
             .putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
             .putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
             .putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+            .putBoolean(KEY_HAS_SEEN_TUTORIAL, false)
             .putString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS)
             .remove(KEY_LAST_ENTRY_MILLIS)
             .remove(KEY_LAST_AUTO_BACKUP_MILLIS)
@@ -349,6 +355,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_CUSTOM_PEOPLE = "custom_people_json"
         private const val KEY_CUSTOM_ACTIVITIES = "custom_activities_json"
         private const val KEY_MIGRATED_ACTIVITIES_V105 = "migrated_activities_v105"
+        private const val KEY_HAS_SEEN_TUTORIAL = "has_seen_tutorial"
         private const val DEFAULT_REMINDERS = "09:00,20:00"
 
         const val THEME_SYSTEM = "system"

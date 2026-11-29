@@ -153,9 +153,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
 
   const latestRecorded =
     sortedChronological.length > 0 ? sortedChronological[sortedChronological.length - 1] : null;
-  const latestMoodEmoji = latestRecorded
-    ? moods.find((m) => m.score === latestRecorded.score)?.emoji || '🙂'
-    : '🙂';
+  const latestMoodEmoji = useMemo(() => {
+    if (!latestRecorded) return '🙂';
+    return moods.find((m) => m.score === latestRecorded.score)?.emoji || '🙂';
+  }, [latestRecorded, moods]);
 
   const chartPoints: { label: string; value: number }[] = useMemo(() => {
     if (sortedChronological.length === 0) return [];
@@ -178,23 +179,30 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
         return { label, value: e.score };
       });
     }
-    const groups: Record<string, { sum: number; count: number }> = {};
+    const groups = new Map<string, { label: string; sum: number; count: number }>();
     sortedChronological.forEach((e) => {
       const d = new Date(e.date);
-      const key =
-        grouping === 'day'
+      const isDay = grouping === 'day';
+      const key = isDay
+        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        : getWeekKey(d);
+      let bucket = groups.get(key);
+      if (!bucket) {
+        const label = isDay
           ? d.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
               weekday: 'short',
               day: 'numeric',
             })
-          : getWeekKey(d);
-      if (!groups[key]) groups[key] = { sum: 0, count: 0 };
-      groups[key].sum += e.score;
-      groups[key].count++;
+          : key;
+        bucket = { label, sum: 0, count: 0 };
+        groups.set(key, bucket);
+      }
+      bucket.sum += e.score;
+      bucket.count++;
     });
-    return Object.keys(groups).map((k) => ({
-      label: k,
-      value: Number((groups[k].sum / groups[k].count).toFixed(1)),
+    return Array.from(groups.values()).map((bucket) => ({
+      label: bucket.label,
+      value: Number((bucket.sum / bucket.count).toFixed(1)),
     }));
   }, [sortedChronological, grouping, lang]);
 

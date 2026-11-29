@@ -63,6 +63,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,6 +147,36 @@ private data class SpiderAxis(
     val hasData: Boolean
 )
 
+private val HEAT_STOPS = listOf(
+    Color(0xFFDDD6FE),
+    Color(0xFFA78BFA),
+    Color(0xFF7C3AED),
+    Color(0xFF5B21B6)
+)
+
+private val SCORE_LEGEND_ITEMS = listOf(
+    "8–10" to Color(0xFF10B981),
+    "6–7" to Color(0xFF3B82F6),
+    "4–5" to Color(0xFFF59E0B),
+    "1–3" to Color(0xFFEF4444)
+)
+
+private val SPIDER_LEVELS = listOf(2, 4, 6, 8, 10)
+private val SPIDER_SCALE_MARKERS = listOf(2, 6, 10)
+
+private fun computeCorrelations(
+    entries: List<MoodEntry>,
+    selector: (MoodEntry) -> String
+): List<CorrelationItem> {
+    return entries
+        .filter { selector(it).isNotBlank() }
+        .groupBy { selector(it) }
+        .map { (key, list) ->
+            CorrelationItem(key, list.map { it.score }.average(), list.size)
+        }
+        .sortedByDescending { it.avg }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
@@ -152,17 +184,24 @@ fun DashboardScreen(
     moods: List<CustomMoodItem>,
     modifier: Modifier = Modifier
 ) {
-    var timeFilter by remember { mutableStateOf(TimeFilter.ALL) }
+    var timeFilter by rememberSaveable { mutableStateOf(TimeFilter.ALL) }
     var filterMenuExpanded by remember { mutableStateOf(false) }
-    var chartGrouping by remember { mutableStateOf(ChartGrouping.LATEST) }
-    var statsDetailTab by remember { mutableStateOf(StatsDetailTab.RADAR) }
-    var weightedMode by remember { mutableStateOf(false) }
-    var showWeightingInfo by remember { mutableStateOf(false) }
+    var chartGrouping by rememberSaveable { mutableStateOf(ChartGrouping.LATEST) }
+    var statsDetailTab by rememberSaveable { mutableStateOf(StatsDetailTab.RADAR) }
+    var weightedMode by rememberSaveable { mutableStateOf(false) }
+    var showWeightingInfo by rememberSaveable { mutableStateOf(false) }
 
-    var customStartDate by remember { mutableStateOf(LocalDate.now().minusDays(30)) }
-    var customEndDate by remember { mutableStateOf(LocalDate.now()) }
-    var showStartPicker by remember { mutableStateOf(false) }
-    var showEndPicker by remember { mutableStateOf(false) }
+    val localDateSaver = remember {
+        Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
+    }
+    var customStartDate by rememberSaveable(stateSaver = localDateSaver) {
+        mutableStateOf(LocalDate.now().minusDays(30))
+    }
+    var customEndDate by rememberSaveable(stateSaver = localDateSaver) {
+        mutableStateOf(LocalDate.now())
+    }
+    var showStartPicker by rememberSaveable { mutableStateOf(false) }
+    var showEndPicker by rememberSaveable { mutableStateOf(false) }
 
     val dateShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
     val dateTimeShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm") }
@@ -209,6 +248,7 @@ fun DashboardScreen(
 
     val activeEntries = remember(filtered) { filtered.map { it.first } }
     val latestRecorded = remember(filtered) { filtered.lastOrNull() }
+    val moodEmojiByScore = remember(moods) { moods.associate { it.score to it.emoji } }
 
     // Evolution chart points (Latest individual entries, By Day, or By Week)
     val chartPoints = remember(filtered, chartGrouping) {
@@ -327,8 +367,8 @@ fun DashboardScreen(
     }
 
     val isFrenchSummary = stringResource(R.string.summary_locale) == "fr"
-    var selectedContrastKey by remember { mutableStateOf<String?>(null) }
-    var showAllCombos by remember { mutableStateOf(false) }
+    var selectedContrastKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAllCombos by rememberSaveable { mutableStateOf(false) }
 
     val summary7d = remember(entries, isFrenchSummary, zone) {
         MoodSummaryGenerator.generate7DaySummary(
@@ -534,7 +574,7 @@ fun DashboardScreen(
                             )
                         }
                         latestRecorded?.let { (entry, zdt) ->
-                            val moodEmoji = moods.find { it.score == entry.score }?.emoji ?: "🙂"
+                            val moodEmoji = moodEmojiByScore[entry.score] ?: "🙂"
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -594,8 +634,10 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        val shownLabels = if (chartPoints.size <= 4) chartPoints
-                        else listOf(chartPoints.first(), chartPoints[chartPoints.size / 2], chartPoints.last())
+                        val shownLabels = remember(chartPoints) {
+                            if (chartPoints.size <= 4) chartPoints
+                            else listOf(chartPoints.first(), chartPoints[chartPoints.size / 2], chartPoints.last())
+                        }
                         shownLabels.forEach { pt ->
                             Text(
                                 text = pt.label,
@@ -686,22 +728,29 @@ fun DashboardScreen(
         }
 
         // 4.5 Sub-navigation Tabs (2x2 grid): Radar & Activity, Bar Charts, Calendar, Predictions
-        val weekdayLabels = listOf(
-            stringResource(R.string.weekday_mon),
-            stringResource(R.string.weekday_tue),
-            stringResource(R.string.weekday_wed),
-            stringResource(R.string.weekday_thu),
-            stringResource(R.string.weekday_fri),
-            stringResource(R.string.weekday_sat),
-            stringResource(R.string.weekday_sun)
-        )
+        val monLabel = stringResource(R.string.weekday_mon)
+        val tueLabel = stringResource(R.string.weekday_tue)
+        val wedLabel = stringResource(R.string.weekday_wed)
+        val thuLabel = stringResource(R.string.weekday_thu)
+        val friLabel = stringResource(R.string.weekday_fri)
+        val satLabel = stringResource(R.string.weekday_sat)
+        val sunLabel = stringResource(R.string.weekday_sun)
+        val weekdayLabels = remember(monLabel, tueLabel, wedLabel, thuLabel, friLabel, satLabel, sunLabel) {
+            listOf(monLabel, tueLabel, wedLabel, thuLabel, friLabel, satLabel, sunLabel)
+        }
 
-        val statsTabs = listOf(
-            Triple(StatsDetailTab.RADAR, Icons.Default.TrackChanges, stringResource(R.string.stats_tab_radar)),
-            Triple(StatsDetailTab.BARS, Icons.Default.BarChart, stringResource(R.string.stats_tab_bars)),
-            Triple(StatsDetailTab.CALENDAR, Icons.Default.CalendarMonth, stringResource(R.string.stats_tab_calendar)),
-            Triple(StatsDetailTab.PREDICTIONS, Icons.Default.TrendingDown, stringResource(R.string.stats_tab_predictions))
-        )
+        val radarTabLabel = stringResource(R.string.stats_tab_radar)
+        val barsTabLabel = stringResource(R.string.stats_tab_bars)
+        val calendarTabLabel = stringResource(R.string.stats_tab_calendar)
+        val predictionsTabLabel = stringResource(R.string.stats_tab_predictions)
+        val statsTabs = remember(radarTabLabel, barsTabLabel, calendarTabLabel, predictionsTabLabel) {
+            listOf(
+                Triple(StatsDetailTab.RADAR, Icons.Default.TrackChanges, radarTabLabel),
+                Triple(StatsDetailTab.BARS, Icons.Default.BarChart, barsTabLabel),
+                Triple(StatsDetailTab.CALENDAR, Icons.Default.CalendarMonth, calendarTabLabel),
+                Triple(StatsDetailTab.PREDICTIONS, Icons.Default.TrendingDown, predictionsTabLabel)
+            )
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -788,19 +837,9 @@ fun DashboardScreen(
         when (statsDetailTab) {
             StatsDetailTab.RADAR -> {
                 // Tab 1 (Default): Mood Balance Spider / Radar Diagram + Daily Activity Heat Map
-                fun computeCorrelations(selector: (MoodEntry) -> String): List<CorrelationItem> {
-                    return activeEntries
-                        .filter { selector(it).isNotBlank() }
-                        .groupBy { selector(it) }
-                        .map { (key, list) ->
-                            CorrelationItem(key, list.map { it.score }.average(), list.size)
-                        }
-                        .sortedByDescending { it.avg }
-                }
-
-                val actCorrelations = remember(activeEntries) { computeCorrelations { it.activity } }
-                val placeCorrelations = remember(activeEntries) { computeCorrelations { it.place } }
-                val peopleCorrelations = remember(activeEntries) { computeCorrelations { it.people } }
+                val actCorrelations = remember(activeEntries) { computeCorrelations(activeEntries) { it.activity } }
+                val placeCorrelations = remember(activeEntries) { computeCorrelations(activeEntries) { it.place } }
+                val peopleCorrelations = remember(activeEntries) { computeCorrelations(activeEntries) { it.people } }
 
                 MoodSpiderCard(
                     weekdayLabels = weekdayLabels,
@@ -832,12 +871,28 @@ fun DashboardScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    val distItems = listOf(
-                        Triple(stringResource(R.string.dist_top), topCount, Color(0xFF10B981)),
-                        Triple(stringResource(R.string.dist_pos), posCount, Color(0xFF3B82F6)),
-                        Triple(stringResource(R.string.dist_neu), neuCount, Color(0xFFF59E0B)),
-                        Triple(stringResource(R.string.dist_diff), diffCount, Color(0xFFEF4444))
-                    )
+                    val distTopLabel = stringResource(R.string.dist_top)
+                    val distPosLabel = stringResource(R.string.dist_pos)
+                    val distNeuLabel = stringResource(R.string.dist_neu)
+                    val distDiffLabel = stringResource(R.string.dist_diff)
+                    val distItems = remember(
+                        distTopLabel,
+                        distPosLabel,
+                        distNeuLabel,
+                        distDiffLabel,
+                        topCount,
+                        posCount,
+                        neuCount,
+                        diffCount
+                    ) {
+                        listOf(
+                            Triple(distTopLabel, topCount, Color(0xFF10B981)),
+                            Triple(distPosLabel, posCount, Color(0xFF3B82F6)),
+                            Triple(distNeuLabel, neuCount, Color(0xFFF59E0B)),
+                            Triple(distDiffLabel, diffCount, Color(0xFFEF4444))
+                        )
+                    }
+                    val donutSlices = remember(distItems) { distItems.map { it.second to it.third } }
                     val totalCount = activeEntries.size.coerceAtLeast(1)
 
                     Row(
@@ -846,7 +901,7 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         MoodDonutChart(
-                            slices = distItems.map { it.second to it.third },
+                            slices = donutSlices,
                             emptyColor = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.size(110.dp)
                         )
@@ -1079,16 +1134,18 @@ fun DashboardScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                         ) {
+                            val modeAbsLabel = stringResource(R.string.correlations_mode_absolute)
+                            val modeWgtLabel = stringResource(R.string.correlations_mode_weighted)
+                            val modeOptions = remember(modeAbsLabel, modeWgtLabel) {
+                                listOf(false to modeAbsLabel, true to modeWgtLabel)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                listOf(
-                                    false to stringResource(R.string.correlations_mode_absolute),
-                                    true to stringResource(R.string.correlations_mode_weighted)
-                                ).forEach { (isW, label) ->
+                                modeOptions.forEach { (isW, label) ->
                                     val selected = weightedMode == isW
                                     Surface(
                                         onClick = {
@@ -2001,12 +2058,6 @@ private fun DailyActivityHeatmapCard(
 
     val activeHour = selectedHour ?: peakHour
     val activeBucket = activeHour?.let { buckets.getOrNull(it) }
-    val heatStops = listOf(
-        Color(0xFFDDD6FE),
-        Color(0xFFA78BFA),
-        Color(0xFF7C3AED),
-        Color(0xFF5B21B6)
-    )
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2179,7 +2230,7 @@ private fun DailyActivityHeatmapCard(
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         )
-                        heatStops.forEach { color ->
+                        HEAT_STOPS.forEach { color ->
                             Box(
                                 modifier = Modifier
                                     .size(10.dp)
@@ -2476,12 +2527,7 @@ private fun MoodSpiderCard(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf(
-                                "8–10" to Color(0xFF10B981),
-                                "6–7" to Color(0xFF3B82F6),
-                                "4–5" to Color(0xFFF59E0B),
-                                "1–3" to Color(0xFFEF4444)
-                            ).forEachIndexed { idx, (label, dotColor) ->
+                            SCORE_LEGEND_ITEMS.forEachIndexed { idx, (label, dotColor) ->
                                 if (idx > 0) Spacer(modifier = Modifier.width(12.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
@@ -2597,8 +2643,7 @@ private fun MoodSpiderCanvas(
         val angleSlice = (2.0 * PI) / n
 
         // Concentric spider web rings at 2, 4, 6, 8, 10 tinted by score zone
-        val levels = listOf(2, 4, 6, 8, 10)
-        levels.forEach { lvl ->
+        SPIDER_LEVELS.forEach { lvl ->
             val r = (lvl / 10f) * maxR
             val ringPath = Path().apply {
                 for (i in 0 until n) {
@@ -2657,7 +2702,7 @@ private fun MoodSpiderCanvas(
         }
 
         // Scale markers (2, 6, 10)
-        listOf(2, 6, 10).forEach { lvl ->
+        SPIDER_SCALE_MARKERS.forEach { lvl ->
             val y = cy - (lvl / 10f) * maxR
             val measured = textMeasurer.measure(
                 text = "$lvl",
@@ -3180,6 +3225,3 @@ private fun PredictionDayDetailCard(day: DayPrediction) {
         }
     }
 }
-
-
-

@@ -10,7 +10,6 @@
     <string name="now">Now</string>
     <string name="past_event">Past event</string>
     <string name="custom_date_label">Select a past date and time:</string>
-    <string name="pick_date">Pick Date</string>
     <string name="pick_time">Pick Time</string>
     <string name="section_note">Personal Note (optional)</string>
     <string name="note_placeholder">Write a short note about this moment...</string>
@@ -80,7 +79,6 @@
     <string name="calendar_day_mean">Mean: %1$s/10</string>
     <string name="calendar_no_entries_day">No moods logged on this day</string>
     <string name="calendar_entries_count">%1$d entry(ies)</string>
-    <string name="calendar_avg_short">avg %1$s/10</string>
     <string name="calendar_mon_short">M</string>
     <string name="calendar_tue_short">T</string>
     <string name="calendar_wed_short">W</string>
@@ -147,9 +145,9 @@
     <string name="hist_group_week">Week</string>
     <string name="avg_prefix">Avg: %1$s/10</string>
     <string name="delete_entry">Delete entry</string>
-    <string name="trend_up">Mood trend up vs recent entries</string>
-    <string name="trend_down">Mood trend down vs recent entries</string>
-    <string name="trend_stable">Mood trend stable vs recent entries</string>
+    <string name="trend_up">Mood up vs previous entry (+2 or more)</string>
+    <string name="trend_down">Mood down vs previous entry (-2 or more)</string>
+    <string name="trend_stable">Mood stable vs previous entry (-1 to +1)</string>
 
     <string name="language_label">Language</string>
     <string name="lang_system">Auto (Android)</string>
@@ -163,7 +161,6 @@
     <string name="reminders_title">Reminders &amp; Notifications</string>
     <string name="daily_reminders_toggle">Daily mood reminders</string>
     <string name="reminders_subtitle">Set daily alarms to complete your check-in</string>
-    <string name="enable">Enable</string>
     <string name="active_reminders">Active Reminders</string>
     <string name="add_reminder">Add</string>
     <string name="select_time_title">Select Reminder Time</string>
@@ -195,7 +192,6 @@
     <string name="btn_cancel">Cancel</string>
     <string name="btn_confirm_reset">Reset</string>
 
-    <string name="credits_title">Credits</string>
     <string name="app_version">v%1$s</string>
     <string name="credits_author">Vibecoded using Gemini - TheUnforgiven71</string>
     <string name="github_link">View GitHub Project</string>
@@ -266,4 +262,34 @@
     <string name="streak_not_logged_today">Not logged yet today</string>
     <string name="streak_log_now">Log mood now</string>
     <string name="btn_close">Close</string>
+
+    <string name="guide_pill_label">Guide</string>
+    <string name="guide_button_desc">App guide and privacy</string>
+    <string name="guide_dialog_title">How to use MoodTrack</string>
+    <string name="guide_dialog_subtitle">Everything runs 100% offline on your device.</string>
+    <string name="guide_log_title">1. Log (Daily Check-in &amp; Past Events)</string>
+    <string name="guide_log_body">Pick your 1–10 mood, tag where you are, who you are with, and what you are doing, then add an optional note. Tap Now to switch to a past date and time anytime.</string>
+    <string name="guide_stats_title">2. Stats (Charts, Insights &amp; Predictions)</string>
+    <string name="guide_stats_body">Filter by period and open your Streak badge or 7-Day Summary. Explore Radar &amp; 24h Heat Map, Bar Charts, Monthly Calendar, Absolute vs. Weighted Correlations (including note keywords and combined contexts), and 7-day Offline Predictions.</string>
+    <string name="guide_history_title">3. History (Timeline &amp; Entry Arrows)</string>
+    <string name="guide_history_body">Group entries by All, Day, or Week, review tags or delete items. Arrows compare each entry to the single one right before it (up/down for a 2+ point shift, steady within ±1).</string>
+    <string name="guide_settings_title">4. Settings, Reminders &amp; Offline Backups</string>
+    <string name="guide_settings_body">Customize moods and tags, EN/FR language, theme, daily alarms, 18h streak-risk alerts, and 7-day backup reminders. Export/restore JSON or CSV manually, or opt in to silent daily auto-backup in Downloads/MoodTrack.</string>
+    <string name="guide_privacy_title">5. Privacy &amp; Offline Guarantee</string>
+    <string name="guide_privacy_body">No account, no internet permission, and no cloud tracking: your journal never leaves your device unless you export or enable local Downloads/MoodTrack backups.</string>
+
+    <string name="tutorial_replay_btn">Replay App Tour</string>
+    <string name="tutorial_step_counter">Step %1$d of %2$d</string>
+    <string name="tutorial_btn_next">Next</string>
+    <string name="tutorial_btn_finish">Done</string>
+    <string name="tutorial_btn_skip">Skip</string>
+    <string name="tutorial_step1_title">App Guide &amp; Privacy</string>
+    <string name="tutorial_step1_body">Explore how every feature works and check our offline Privacy Policy. Tap the highlighted information button above to open the Guide, or tap Skip.</string>
+    <string name="tutorial_step1_hint">Tap the highlighted Guide button to continue</string>
+    <string name="tutorial_step2_title">Stats &amp; Insights</string>
+    <string name="tutorial_step2_body">Track your mood trends at a glance with interactive charts, a monthly calendar, pattern insights, and 7-day offline predictions.</string>
+    <string name="tutorial_step3_title">Mood History</string>
+    <string name="tutorial_step3_body">Browse and sort your logged entries, inspect context tags, and track score shifts compared to your previous check-in.</string>
+    <string name="tutorial_step4_title">Settings &amp; Backups</string>
+    <string name="tutorial_step4_body">Switch theme and language, configure notification reminders, manage offline backups, or replay this tutorial anytime.</string>
 </resources>

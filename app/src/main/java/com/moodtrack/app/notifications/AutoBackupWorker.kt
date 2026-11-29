@@ -12,16 +12,11 @@ class AutoBackupWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val force = inputData.getBoolean(KEY_FORCE, false)
-        val status = AutoBackupManager.runBackup(applicationContext, force = force)
+        val status = AutoBackupManager.runBackup(applicationContext, force = false)
         return if (status == AutoBackupStatus.ERROR && runAttemptCount < 2) {
             Result.retry()
         } else {
             Result.success()
         }
-    }
-
-    companion object {
-        const val KEY_FORCE = "extra_force_backup"
     }
 }
