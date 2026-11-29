@@ -1,4 +1,4 @@
-# MoodTrack (Android)
+# MoodTrack (Vibecoded Android App)
 
 A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **Jetpack Compose (Material 3)**, and **Room SQLite**.
 
