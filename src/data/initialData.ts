@@ -714,14 +714,14 @@ export function localizeEntry(entry: MoodEntry, lang: Language): MoodEntry {
 export const INITIAL_APP_CONFIG: AppMetadataConfig = {
   appName: 'MoodTrack',
   packageName: 'com.moodtrack.app',
-  versionName: typeof __APP_VERSION_NAME__ !== 'undefined' ? __APP_VERSION_NAME__ : '1.1.0',
-  versionCode: typeof __APP_VERSION_CODE__ !== 'undefined' ? __APP_VERSION_CODE__ : 11,
+  versionName: typeof __APP_VERSION_NAME__ !== 'undefined' ? __APP_VERSION_NAME__ : '1.2.0',
+  versionCode: typeof __APP_VERSION_CODE__ !== 'undefined' ? __APP_VERSION_CODE__ : 12,
   buildType: 'release',
   author: 'TheUnforgiven71',
   minSdk: 26,
   targetSdk: 35,
   compileSdk: 35,
-  lastUpdated: 'November 2026',
+  lastUpdated: 'December 2026',
 };
 
 export const INITIAL_NOTIFICATION_SETTINGS: NotificationSettings = {

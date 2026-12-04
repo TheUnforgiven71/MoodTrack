@@ -42,8 +42,8 @@ export interface AutoBackupSettings {
 export interface AppMetadataConfig {
   appName: string;
   packageName: string;
-  versionName: string; // "1.1.0"
-  versionCode: number; // 11
+  versionName: string; // "1.2.0"
+  versionCode: number; // 12
   buildType: 'debug' | 'release';
   author: string;
   minSdk: number;

@@ -10,11 +10,11 @@ function readGradleVersion(): { versionName: string; versionCode: number } {
     const nameMatch = gradle.match(/versionName\s*=\s*"([^"]+)"/);
     const codeMatch = gradle.match(/versionCode\s*=\s*(\d+)/);
     return {
-      versionName: nameMatch?.[1] ?? '1.1.0',
-      versionCode: codeMatch ? Number(codeMatch[1]) : 11,
+      versionName: nameMatch?.[1] ?? '1.2.0',
+      versionCode: codeMatch ? Number(codeMatch[1]) : 12,
     };
   } catch {
-    return { versionName: '1.1.0', versionCode: 11 };
+    return { versionName: '1.2.0', versionCode: 12 };
   }
 }
 
