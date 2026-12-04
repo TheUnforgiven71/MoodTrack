@@ -195,6 +195,17 @@
     <string name="app_version">v%1$s</string>
     <string name="credits_author">Vibecoded using Gemini - TheUnforgiven71</string>
     <string name="github_link">Voir le projet GitHub</string>
+    <string name="update_check_btn">Vérifier les mises à jour</string>
+    <string name="update_dialog_title">Vérifier les mises à jour</string>
+    <string name="update_current_version_label">Version installée</string>
+    <string name="update_current_version_value">v%1$s</string>
+    <string name="update_offline_note_title">Vérification 100 % hors ligne</string>
+    <string name="update_offline_note_body">MoodTrack n\'a aucune permission Internet et ne se connecte jamais en arrière-plan. Ouvrez la page des dernières versions sur GitHub dans votre navigateur pour comparer en toute confidentialité.</string>
+    <string name="update_how_to_title">Comment mettre à jour si une version plus récente existe</string>
+    <string name="update_how_to_step1">1. Comparez le tag de la dernière version sur GitHub avec votre version installée (v%1$s).</string>
+    <string name="update_how_to_step2">2. Si une version plus récente est disponible, téléchargez son fichier .apk et ouvrez-le pour installer la mise à jour par-dessus l\'application.</string>
+    <string name="update_how_to_step3">3. Vos entrées et préférences restent intactes (exporter une sauvegarde JSON au préalable reste facultatif).</string>
+    <string name="update_open_releases_btn">Ouvrir les versions</string>
 
     <string name="tab_entry">Saisie</string>
     <string name="tab_stats">Stats</string>

@@ -161,6 +161,7 @@ private val SCORE_LEGEND_ITEMS = listOf(
     "1–3" to Color(0xFFEF4444)
 )
 
+private val EVOLUTION_Y_TICKS = listOf(10, 8, 6, 4, 2, 0)
 private val SPIDER_LEVELS = listOf(2, 4, 6, 8, 10)
 private val SPIDER_SCALE_MARKERS = listOf(2, 6, 10)
 
@@ -625,13 +626,16 @@ fun DashboardScreen(
                         points = chartPoints,
                         lineColor = MaterialTheme.colorScheme.primary,
                         gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(176.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         val shownLabels = remember(chartPoints) {
@@ -1404,28 +1408,54 @@ private fun EvolutionLineChart(
     points: List<ChartPoint>,
     lineColor: Color,
     gridColor: Color,
+    labelColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val textMeasurer = rememberTextMeasurer()
+    val measuredTicks = remember(textMeasurer, labelColor) {
+        EVOLUTION_Y_TICKS.map { level ->
+            level to textMeasurer.measure(
+                text = "$level",
+                style = TextStyle(fontSize = 10.sp, color = labelColor)
+            )
+        }
+    }
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val pad = 12f
-        val chartW = (w - pad * 2).coerceAtLeast(1f)
-        val chartH = (h - pad * 2).coerceAtLeast(1f)
+        val maxLabelWidth = measuredTicks.maxOf { it.second.size.width }.toFloat()
+        val leftPad = maxLabelWidth + 16f
+        val rightPad = 12f
+        val topPad = 14f
+        val bottomPad = 14f
+        val chartW = (w - leftPad - rightPad).coerceAtLeast(1f)
+        val chartH = (h - topPad - bottomPad).coerceAtLeast(1f)
 
-        for (step in 0..4) {
-            val y = pad + chartH * (step / 4f)
+        measuredTicks.forEach { (level, measured) ->
+            val y = topPad + (1f - level / 10f) * chartH
             drawLine(
                 color = gridColor,
-                start = Offset(pad, y),
-                end = Offset(w - pad, y),
+                start = Offset(leftPad, y),
+                end = Offset(w - rightPad, y),
                 strokeWidth = 1.5f
+            )
+            drawText(
+                textLayoutResult = measured,
+                topLeft = Offset(
+                    x = (leftPad - 10f - measured.size.width).coerceAtLeast(0f),
+                    y = (y - measured.size.height / 2f).coerceIn(0f, (h - measured.size.height).coerceAtLeast(0f))
+                )
             )
         }
 
         val coords = points.mapIndexed { idx, pt ->
-            val x = if (points.size == 1) w / 2f else pad + (idx.toFloat() / (points.size - 1)) * chartW
-            val y = pad + (1f - (pt.value / 10f).coerceIn(0f, 1f)) * chartH
+            val x = if (points.size == 1) {
+                leftPad + chartW / 2f
+            } else {
+                leftPad + (idx.toFloat() / (points.size - 1)) * chartW
+            }
+            val y = topPad + (1f - (pt.value / 10f).coerceIn(0f, 1f)) * chartH
             Offset(x, y)
         }
 
@@ -1442,8 +1472,8 @@ private fun EvolutionLineChart(
 
             val fillPath = Path().apply {
                 addPath(linePath)
-                lineTo(coords.last().x, h - pad)
-                lineTo(coords.first().x, h - pad)
+                lineTo(coords.last().x, h - bottomPad)
+                lineTo(coords.first().x, h - bottomPad)
                 close()
             }
 
@@ -1451,8 +1481,8 @@ private fun EvolutionLineChart(
                 path = fillPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(lineColor.copy(alpha = 0.35f), Color.Transparent),
-                    startY = pad,
-                    endY = h - pad
+                    startY = topPad,
+                    endY = h - bottomPad
                 )
             )
             drawPath(

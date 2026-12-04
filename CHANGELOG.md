@@ -2,21 +2,23 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
-## [1.1.0] - 2026-11-29
+## [1.1.0] - 2026-12-04
 
 ### Added
 - **In-Place Privacy Policy Popup (`PrivacyPolicyDialog`)**: Converted *Privacy Policy* from a standalone sub-screen into a modal popup that opens directly over *Log* (via the Guide dialog) or *Settings*, keeping bottom-bar navigation and tutorial continuity intact.
+- **Offline Update Check Button & Guide Popup**: Added a **Check for Updates** button under *Settings → Credits* that opens a zero-permission popup displaying the active `BuildConfig.VERSION_NAME`, explaining offline update steps, and linking directly to GitHub's latest releases page in the browser.
+- **2-Step Y-Axis on Evolution Chart (`0, 2, 4, 6, 8, 10`)**: Added right-aligned score tick labels in 2-point increments with aligned gridlines and X-axis label padding on the *Stats* Mood Evolution chart.
 - **Seamless Orientation Switching & State Preservation**: Added `android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"` on `MainActivity` paired with `rememberSaveable` across root navigation, dialogs, and all four screen tabs (*Log*, *Stats*, *History*, *Settings*), plus adaptive dialog/tooltip height limits and `verticalScroll` for landscape screens.
-- **Concise Bilingual README with Real App Screenshots**: Rewrote `README.md` from scratch in compact EN/FR sections grounded in the interactive tutorial and privacy specifications, accompanied by real Android screenshots across *Log*, *Stats*, *History*, and *Settings* (`docs/screenshots/`) and bundled in the exported project ZIP.
+- **Concise Bilingual README with Real App Screenshots**: Rewrote `README.md` (`MoodTrack (Vibecoded Android App)`) in compact EN/FR sections grounded in the interactive tutorial and privacy specifications, accompanied by real Android screenshots across *Log*, *Stats*, *History*, and *Settings* (`docs/screenshots/`) and bundled in the exported project ZIP.
 
 ### Changed
-- **Release Metadata**: Bumped `versionCode` to `11` and `versionName` to `1.1.0` across `app/build.gradle.kts`, release workflow defaults, web preview metadata, and project export config.
+- **Release Metadata**: Bumped `versionCode` to `11` and `versionName` to `1.1.0` across `app/build.gradle.kts`, release workflow defaults, web preview Gradle-synced config, and project export bundle.
 
 ### Fixed & Optimized
 - **Tutorial Continuity & Dialog Scrolling**: Fixed step 1 Privacy Policy exploration interrupting the interactive spotlight tour, preserved tour state across configuration changes, and added `heightIn`/`verticalScroll` overflow guards for short landscape viewports in both Compose and the web preview.
-- **Off-Main-Thread Startup Activity Migration**: Moved `PreferencesManager.getActivities` reading after legacy activity migration inside `withContext(Dispatchers.IO)` in `MoodTrackRootNavigation.kt`.
-- **Daily Grouping & Preview Memoization**: Fixed daily grouping in Preview *Stats* evolution chart (`DashboardScreen.tsx`) and *History* list (`HistoryScreen.tsx`) to key on `YYYY-MM-DD` (preventing cross-month/cross-year label collisions) and memoized `latestMoodEmoji`.
-- **Dead Code, Strings & Duplicate Asset Purge**: Removed unused `AutoBackupManager.triggerImmediateCheck` / `AutoBackupWorker.KEY_FORCE`, 4 unused EN/FR string keys (`pick_date`, `calendar_avg_short`, `enable`, `credits_title`), unused `React` import in `App.tsx`, empty `src/assets/`, and duplicate attachment PNGs in `public/assets/`.
+- **Off-Main-Thread Startup Activity Migration & Chart Memoization**: Moved `PreferencesManager.getActivities` reading after legacy activity migration inside `withContext(Dispatchers.IO)` in `MoodTrackRootNavigation.kt` and memoized Y-axis tick text measurements in `EvolutionLineChart`.
+- **Daily Grouping & Preview Improvements**: Fixed daily grouping in Preview *Stats* evolution chart (`DashboardScreen.tsx`) and *History* list (`HistoryScreen.tsx`) to key on `YYYY-MM-DD` (preventing cross-month/cross-year label collisions), memoized `latestMoodEmoji`, and added outside-click modal dismissal in *Settings*.
+- **Dead Code, Dependencies & Duplicate Asset Purge**: Removed unused Gradle dependencies (`lifecycle-viewmodel-compose`, `navigation-compose`), unused `AutoBackupManager.triggerImmediateCheck` / `AutoBackupWorker.KEY_FORCE`, unused EN/FR string keys (`pick_date`, `calendar_avg_short`, `enable`, `credits_title`), unused preview `I18N` keys, unused `React` import in `App.tsx`, empty `src/assets/`, and duplicate attachment PNGs in `public/assets/`.
 
 ## [1.0.9] - 2026-11-28
 

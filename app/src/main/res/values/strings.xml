@@ -195,6 +195,17 @@
     <string name="app_version">v%1$s</string>
     <string name="credits_author">Vibecoded using Gemini - TheUnforgiven71</string>
     <string name="github_link">View GitHub Project</string>
+    <string name="update_check_btn">Check for Updates</string>
+    <string name="update_dialog_title">Check for Updates</string>
+    <string name="update_current_version_label">Current installed version</string>
+    <string name="update_current_version_value">v%1$s</string>
+    <string name="update_offline_note_title">100% Offline Check</string>
+    <string name="update_offline_note_body">MoodTrack has no internet permission and never connects in the background. Open GitHub Latest Releases in your browser to compare versions safely.</string>
+    <string name="update_how_to_title">How to update if a newer version exists</string>
+    <string name="update_how_to_step1">1. Compare the latest release tag on GitHub with your installed version (v%1$s).</string>
+    <string name="update_how_to_step2">2. If a newer release is available, download its .apk asset and open it to update in place.</string>
+    <string name="update_how_to_step3">3. Your mood entries and preferences stay intact (exporting a JSON backup beforehand is optional).</string>
+    <string name="update_open_releases_btn">Open Latest Releases</string>
 
     <string name="tab_entry">Log</string>
     <string name="tab_stats">Stats</string>

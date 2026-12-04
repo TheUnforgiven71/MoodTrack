@@ -177,7 +177,7 @@ export const PrivacyPolicyDialog: React.FC<PrivacyPolicyDialogProps> = ({ lang, 
                 <Type className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-xs font-bold text-[#1D1B20] dark:text-slate-100">
-                {isFr ? 'Polices intégrées' : 'Bundled Fonts'}
+                {t.fontCreditsTitle}
               </h3>
             </div>
 

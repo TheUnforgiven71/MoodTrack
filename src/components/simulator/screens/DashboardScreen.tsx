@@ -208,13 +208,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
 
   const chartSvg = useMemo(() => {
     const w = 300;
-    const h = 130;
-    const padX = 14;
+    const h = 136;
+    const padLeft = 24;
+    const padRight = 10;
     const padY = 12;
-    const cw = w - padX * 2;
+    const cw = w - padLeft - padRight;
     const ch = h - padY * 2;
     const coords = chartPoints.map((pt, idx) => ({
-      x: chartPoints.length === 1 ? w / 2 : padX + (idx / (chartPoints.length - 1)) * cw,
+      x: chartPoints.length === 1 ? padLeft + cw / 2 : padLeft + (idx / (chartPoints.length - 1)) * cw,
       y: padY + (1 - Math.min(Math.max(pt.value / 10, 0), 1)) * ch,
       value: pt.value,
       label: pt.label,
@@ -232,7 +233,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
       }
       areaPath = `${linePath} L ${coords[coords.length - 1].x} ${h - padY} L ${coords[0].x} ${h - padY} Z`;
     }
-    return { w, h, padX, padY, ch, coords, linePath, areaPath };
+    return { w, h, padLeft, padRight, padY, ch, coords, linePath, areaPath };
   }, [chartPoints]);
 
   const summaryToneStyles = {
@@ -406,19 +407,31 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                   <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              {[0, 0.25, 0.5, 0.75, 1].map((step) => {
-                const y = chartSvg.padY + step * chartSvg.ch;
+              {[10, 8, 6, 4, 2, 0].map((val) => {
+                const y = chartSvg.padY + (1 - val / 10) * chartSvg.ch;
                 return (
-                  <line
-                    key={step}
-                    x1={chartSvg.padX}
-                    x2={chartSvg.w - chartSvg.padX}
-                    y1={y}
-                    y2={y}
-                    stroke="currentColor"
-                    className="text-slate-200 dark:text-slate-700"
-                    strokeWidth="1"
-                  />
+                  <g key={val}>
+                    <line
+                      x1={chartSvg.padLeft}
+                      x2={chartSvg.w - chartSvg.padRight}
+                      y1={y}
+                      y2={y}
+                      stroke="currentColor"
+                      className="text-slate-200 dark:text-slate-700"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={chartSvg.padLeft - 6}
+                      y={y}
+                      textAnchor="end"
+                      dominantBaseline="middle"
+                      fontSize="9"
+                      fill="currentColor"
+                      className="text-slate-400 dark:text-slate-500 font-mono tabular-nums"
+                    >
+                      {val}
+                    </text>
+                  </g>
                 );
               })}
               {chartSvg.areaPath && <path d={chartSvg.areaPath} fill="url(#moodEvoFill)" />}
@@ -438,7 +451,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ lang, entries,
                 </g>
               ))}
             </svg>
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-1 px-1">
+            <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-1 pl-5 pr-1">
               {(chartPoints.length <= 4
                 ? chartPoints
                 : [chartPoints[0], chartPoints[Math.floor(chartPoints.length / 2)], chartPoints[chartPoints.length - 1]]
