@@ -8,6 +8,15 @@ A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/tab_log.png" alt="MoodTrack Log screen" width="190" /> | <img src="docs/screenshots/tab_stats.png" alt="MoodTrack Stats screen" width="190" /> | <img src="docs/screenshots/tab_history.png" alt="MoodTrack History screen" width="190" /> | <img src="docs/screenshots/tab_settings.png" alt="MoodTrack Settings screen" width="190" /> |
 
+<details>
+<summary>📸 Extended Screenshots / Captures étendues (Log, Stats, Settings &amp; v1.3.0)</summary>
+
+| Log (Full / Complet) | Stats (Full / Complet) | Settings (Data &amp; Backup) | Settings (Custom &amp; About) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/tab_log_full.png" alt="MoodTrack Log full screen" width="190" /> | <img src="docs/screenshots/tab_stats_full.png" alt="MoodTrack Stats full screen" width="190" /> | <img src="docs/screenshots/tab_settings_top.png" alt="MoodTrack Settings Data & Backup" width="190" /> | <img src="docs/screenshots/tab_settings_bottom.png" alt="MoodTrack Settings Customization & Version" width="190" /> |
+
+</details>
+
 ---
 
 ## 🇬🇧 English
