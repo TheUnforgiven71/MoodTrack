@@ -236,7 +236,7 @@
     <string name="weekly_backup_reminder_body">It has been a week! Export a manual offline JSON or CSV backup in Settings.</string>
 
     <string name="auto_backup_toggle">Automatic offline backup</string>
-    <string name="auto_backup_subtitle">Daily silent JSON &amp; CSV snapshot when new entries exist (no internet, no broad file access)</string>
+    <string name="auto_backup_subtitle">Daily silent JSON &amp; CSV snapshot when new entries exist, keeping the last 3 days (no internet, no broad file access)</string>
     <string name="auto_backup_destination">Folder: %1$s</string>
     <string name="auto_backup_formats">JSON + CSV</string>
     <string name="auto_backup_last">Last backup: %1$s</string>

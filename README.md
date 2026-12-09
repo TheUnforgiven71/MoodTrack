@@ -17,7 +17,7 @@ A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **
 - **Log (`Log`)** — Pick a 1–10 emoji mood, tag **Where**, **With Whom**, and **Activity**, add an optional note, or backdate past events via **Now**. Tap the **Guide** pill in the header anytime for the in-app manual and Privacy Policy.
 - **Stats (`Stats`)** — Track your regularity with the header **Streak** badge and 7-day summary, explore the **Mood Evolution** curve (*Latest*, *By Day*, *By Week*), and switch across 5 views: **Radar & 24h Activity**, **Bar Charts**, **Monthly Calendar**, **7-Day Predictions**, and **Correlations & Insights**.
 - **History (`History`)** — Browse and sort your timeline (*All*, *By Day*, *By Week*), inspect context tags and backdated timestamps, and spot shifts against your previous entry with trend arrows (`↑`, `→`, `↓`).
-- **Settings (`Settings`)** — Switch theme (*Auto / Light / Dark*) and language (*Auto / FR / EN*), set daily reminders, 18h streak-risk alerts and 7-day backup reminders, customize moods/tags, export or restore JSON/CSV backups (with opt-in daily auto-backup to `Downloads/MoodTrack`), and replay the app tutorial anytime.
+- **Settings (`Settings`)** — Switch theme (*Auto / Light / Dark*) and language (*Auto / FR / EN*), set daily reminders, 18h streak-risk alerts and 7-day backup reminders, customize moods/tags, export or restore JSON/CSV backups (defaulting to `Downloads/MoodTrack`, with opt-in daily auto-backup keeping the last 3 days), and replay the app tutorial anytime.
 
 ### Privacy & Specifications
 
@@ -34,7 +34,7 @@ A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **
 - **Saisie (`Saisie`)** — Notez votre humeur sur la grille 1–10 avec émojis, indiquez **Où**, **Avec qui** et **Activité**, ajoutez une note ou antidatez un moment passé via **Maintenant**. Touchez **Guide** en haut à droite pour ouvrir le mode d'emploi et la politique de confidentialité.
 - **Statistiques (`Stats`)** — Suivez votre régularité via le badge **Série** et l'aperçu sur 7 jours, parcourez la courbe d'**Évolution** (*Récents*, *Par jour*, *Par semaine*) et explorez 5 onglets : **Radar & Activité 24h**, **Diagrammes**, **Calendrier mensuel**, **Prédictions 7j** et **Corrélations & Insights**.
 - **Historique (`Historique`)** — Consultez et triez vos entrées (*Tout*, *Par jour*, *Par semaine*), retrouvez vos tags et saisies antidatées, et visualisez l'écart par rapport à l'entrée précédente grâce aux flèches de tendance (`↑`, `→`, `↓`).
-- **Réglages (`Réglages`)** — Changez le thème (*Auto / Clair / Sombre*) et la langue (*Auto / FR / EN*), programmez vos rappels quotidiens, alertes série (18h) et rappels de sauvegarde (7j), personnalisez humeurs et tags, exportez/restaurez en JSON ou CSV (avec copie auto optionnelle dans `Downloads/MoodTrack`) et relancez le tutoriel à tout moment.
+- **Réglages (`Réglages`)** — Changez le thème (*Auto / Clair / Sombre*) et la langue (*Auto / FR / EN*), programmez vos rappels quotidiens, alertes série (18h) et rappels de sauvegarde (7j), personnalisez humeurs et tags, exportez/restaurez en JSON ou CSV (dossier `Downloads/MoodTrack` par défaut, avec copie auto optionnelle conservée 3 jours) et relancez le tutoriel à tout moment.
 
 ### Confidentialité & Prérequis
 

@@ -3,12 +3,15 @@ node_modules/
 build/
 app/build/
 .gradle/
+.kotlin/
+.build-outputs/
 dist/
 coverage/
 captures/
 
-# Local IDE & OS files
+# Local IDE, AI Studio & OS files
 .idea/
+.aistudio/
 *.iml
 local.properties
 .DS_Store
@@ -20,4 +23,6 @@ local.properties
 *.p12
 *.jks
 *.keystore
+*.keystore.base64
+debug.keystore.base64
 keystore.properties

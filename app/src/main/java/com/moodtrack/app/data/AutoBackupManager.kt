@@ -3,8 +3,10 @@ package com.moodtrack.app.data
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.work.Constraints
@@ -20,6 +22,9 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -34,11 +39,21 @@ enum class AutoBackupStatus {
 object AutoBackupManager {
 
     const val AUTO_BACKUP_SUBFOLDER = "MoodTrack"
-    const val AUTO_BACKUP_JSON_FILE = "moodtrack_auto_backup.json"
-    const val AUTO_BACKUP_CSV_FILE = "moodtrack_auto_history.csv"
+    const val AUTO_BACKUP_RETENTION_DAYS = 3L
 
+    private const val AUTO_BACKUP_JSON_PREFIX = "moodtrack_auto_backup_"
+    private const val AUTO_BACKUP_CSV_PREFIX = "moodtrack_auto_history_"
+
+    private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
     private const val WORK_NAME_PERIODIC = "moodtrack_auto_backup_daily"
     private const val OVERDUE_INTERVAL_MS = 24L * 60L * 60L * 1000L
+
+    private val DATED_AUTO_BACKUP_REGEX = Regex(
+        """^moodtrack_auto_(?:backup|history)_(\d{4}-\d{2}-\d{2})(?: \(\d+\))?\.(?:json|csv)$"""
+    )
+    private val LEGACY_AUTO_BACKUP_REGEX = Regex(
+        """^moodtrack_auto_(?:backup\.json|history\.csv)(?: \(\d+\))?$"""
+    )
 
     val backupJson = Json {
         prettyPrint = true
@@ -51,6 +66,33 @@ object AutoBackupManager {
         } else {
             "App Documents/$AUTO_BACKUP_SUBFOLDER"
         }
+    }
+
+    fun autoBackupJsonFileName(date: LocalDate = LocalDate.now()): String =
+        "$AUTO_BACKUP_JSON_PREFIX${date.format(DateTimeFormatter.ISO_LOCAL_DATE)}.json"
+
+    fun autoBackupCsvFileName(date: LocalDate = LocalDate.now()): String =
+        "$AUTO_BACKUP_CSV_PREFIX${date.format(DateTimeFormatter.ISO_LOCAL_DATE)}.csv"
+
+    internal fun parseAutoBackupDate(fileName: String): LocalDate? {
+        val dateStr = DATED_AUTO_BACKUP_REGEX.matchEntire(fileName)?.groupValues?.getOrNull(1) ?: return null
+        return runCatching { LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
+    }
+
+    internal fun shouldDeleteAutoBackup(
+        fileName: String,
+        modifiedDate: LocalDate?,
+        today: LocalDate = LocalDate.now()
+    ): Boolean {
+        val cutoffDate = today.minusDays(AUTO_BACKUP_RETENTION_DAYS - 1L)
+        val backupDate = parseAutoBackupDate(fileName)
+        if (backupDate != null) {
+            return backupDate.isBefore(cutoffDate)
+        }
+        if (LEGACY_AUTO_BACKUP_REGEX.matches(fileName)) {
+            return modifiedDate == null || modifiedDate.isBefore(cutoffDate)
+        }
+        return false
     }
 
     fun buildBackupJson(
@@ -90,6 +132,115 @@ object AutoBackupManager {
             ).joinToString(",")
         }
         return header + rows
+    }
+
+    internal fun parseCsvRecords(content: String): List<List<String>> {
+        val records = mutableListOf<List<String>>()
+        val currentRow = mutableListOf<String>()
+        val currentField = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < content.length) {
+            val ch = content[i]
+            when {
+                ch == '"' -> {
+                    if (inQuotes && i + 1 < content.length && content[i + 1] == '"') {
+                        currentField.append('"')
+                        i++
+                    } else {
+                        inQuotes = !inQuotes
+                    }
+                }
+                ch == ',' && !inQuotes -> {
+                    currentRow.add(currentField.toString().trim())
+                    currentField.setLength(0)
+                }
+                (ch == '\n' || ch == '\r') && !inQuotes -> {
+                    if (ch == '\r' && i + 1 < content.length && content[i + 1] == '\n') {
+                        i++
+                    }
+                    if (currentField.isNotEmpty() || currentRow.isNotEmpty()) {
+                        currentRow.add(currentField.toString().trim())
+                        records.add(currentRow.toList())
+                        currentRow.clear()
+                        currentField.setLength(0)
+                    }
+                }
+                else -> currentField.append(ch)
+            }
+            i++
+        }
+        if (currentField.isNotEmpty() || currentRow.isNotEmpty()) {
+            currentRow.add(currentField.toString().trim())
+            records.add(currentRow.toList())
+        }
+        return records
+    }
+
+    fun parseCsvBackupPayload(content: String): MoodBackupPayload? {
+        val records = parseCsvRecords(content)
+        if (records.size <= 1) return null
+        val dataRows = records.drop(1)
+        val csvEntries = dataRows.mapIndexedNotNull { idx, parts ->
+            if (parts.size < 3) return@mapIndexedNotNull null
+            MoodEntry(
+                id = parts.getOrNull(0)?.toLongOrNull() ?: (System.currentTimeMillis() + idx),
+                date = parts.getOrNull(1)?.takeIf { d -> d.isNotBlank() } ?: Instant.now().toString(),
+                score = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(1, 10) ?: 7,
+                place = parts.getOrNull(3) ?: "",
+                people = parts.getOrNull(4) ?: "",
+                activity = parts.getOrNull(5) ?: "",
+                note = parts.getOrNull(6) ?: ""
+            )
+        }
+        return if (csvEntries.isEmpty() && dataRows.isNotEmpty()) {
+            null
+        } else {
+            MoodBackupPayload(entries = csvEntries)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun publicDownloadsSubfolder(): File = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        AUTO_BACKUP_SUBFOLDER
+    )
+
+    suspend fun prepareManualBackupInitialUri(context: Context): Uri? = withContext(Dispatchers.IO) {
+        val downloadsRelative = "${Environment.DIRECTORY_DOWNLOADS}/$AUTO_BACKUP_SUBFOLDER"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val folderReady = ensureDownloadsSubfolderExists(context)
+            val docId = if (folderReady) {
+                "primary:$downloadsRelative"
+            } else {
+                "primary:${Environment.DIRECTORY_DOWNLOADS}"
+            }
+            DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId)
+        } else {
+            val publicSubfolder = publicDownloadsSubfolder()
+            if (!publicSubfolder.exists()) {
+                runCatching { publicSubfolder.mkdirs() }
+            }
+            val docId = if (publicSubfolder.isDirectory) {
+                "primary:$downloadsRelative"
+            } else {
+                "primary:${Environment.DIRECTORY_DOWNLOADS}"
+            }
+            DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId)
+        }
+    }
+
+    suspend fun existingManualBackupInitialUri(context: Context): Uri? = withContext(Dispatchers.IO) {
+        val downloadsRelative = "${Environment.DIRECTORY_DOWNLOADS}/$AUTO_BACKUP_SUBFOLDER"
+        val publicSubfolder = publicDownloadsSubfolder()
+        val hasSubfolder = publicSubfolder.isDirectory ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasMediaStoreSubfolderEntries(context))
+        val docId = if (hasSubfolder) {
+            "primary:$downloadsRelative"
+        } else {
+            "primary:${Environment.DIRECTORY_DOWNLOADS}"
+        }
+        DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, docId)
     }
 
     fun scheduleDailyCheck(context: Context) {
@@ -166,23 +317,25 @@ object AutoBackupManager {
                 reminderTimes = prefs.reminderTimes
             )
             val csvContent = buildHistoryCsv(localizedEntries)
+            val today = LocalDate.now()
 
             val ok = runCatching {
                 writeBackupFile(
                     context = context,
-                    fileName = AUTO_BACKUP_JSON_FILE,
+                    fileName = autoBackupJsonFileName(today),
                     mimeType = "application/json",
                     content = jsonContent
                 )
                 writeBackupFile(
                     context = context,
-                    fileName = AUTO_BACKUP_CSV_FILE,
+                    fileName = autoBackupCsvFileName(today),
                     mimeType = "text/csv",
                     content = csvContent
                 )
             }.isSuccess
 
             if (ok) {
+                runCatching { pruneOldAutoBackups(context, today) }
                 prefs.lastAutoBackupMillis = System.currentTimeMillis()
                 AutoBackupStatus.SUCCESS
             } else {
@@ -199,13 +352,125 @@ object AutoBackupManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             writeViaMediaStoreDownloads(context, fileName, mimeType, content)
         } else {
-            val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
-            val folder = File(baseDir, AUTO_BACKUP_SUBFOLDER)
+            val folder = legacyAutoBackupDir(context)
             if (!folder.exists()) {
                 folder.mkdirs()
             }
             File(folder, fileName).writeText(content, Charsets.UTF_8)
         }
+    }
+
+    private fun pruneOldAutoBackups(context: Context, today: LocalDate) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            pruneMediaStoreAutoBackups(context, today)
+        } else {
+            val folder = legacyAutoBackupDir(context)
+            if (!folder.exists()) return
+            val zone = ZoneId.systemDefault()
+            folder.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val modDate = if (file.lastModified() > 0L) {
+                    Instant.ofEpochMilli(file.lastModified()).atZone(zone).toLocalDate()
+                } else {
+                    null
+                }
+                if (shouldDeleteAutoBackup(file.name, modDate, today)) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
+    private fun legacyAutoBackupDir(context: Context): File {
+        val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+        return File(baseDir, AUTO_BACKUP_SUBFOLDER)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun pruneMediaStoreAutoBackups(context: Context, today: LocalDate) {
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val targetRelativePath = "${Environment.DIRECTORY_DOWNLOADS}/$AUTO_BACKUP_SUBFOLDER/"
+        val zone = ZoneId.systemDefault()
+
+        val projection = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_MODIFIED
+        )
+        val selection =
+            "(${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?) AND " +
+                "(${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?)"
+        val selectionArgs = arrayOf(
+            targetRelativePath,
+            targetRelativePath.trimEnd('/'),
+            "${AUTO_BACKUP_JSON_PREFIX.trimEnd('_')}%",
+            "${AUTO_BACKUP_CSV_PREFIX.trimEnd('_')}%"
+        )
+
+        val urisToDelete = mutableListOf<Uri>()
+        resolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+            val modIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idIdx)
+                val name = cursor.getString(nameIdx) ?: continue
+                val modSeconds = cursor.getLong(modIdx)
+                val modDate = if (modSeconds > 0L) {
+                    Instant.ofEpochSecond(modSeconds).atZone(zone).toLocalDate()
+                } else {
+                    null
+                }
+                if (shouldDeleteAutoBackup(name, modDate, today)) {
+                    urisToDelete.add(ContentUris.withAppendedId(collection, id))
+                }
+            }
+        }
+
+        urisToDelete.forEach { uri ->
+            runCatching { resolver.delete(uri, null, null) }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun hasMediaStoreSubfolderEntries(context: Context): Boolean {
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val targetRelativePath = "${Environment.DIRECTORY_DOWNLOADS}/$AUTO_BACKUP_SUBFOLDER/"
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection =
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        val selectionArgs = arrayOf(targetRelativePath, targetRelativePath.trimEnd('/'))
+
+        return resolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
+            cursor.moveToFirst()
+        } == true
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun ensureDownloadsSubfolderExists(context: Context): Boolean {
+        val publicSubfolder = publicDownloadsSubfolder()
+        if (publicSubfolder.isDirectory || hasMediaStoreSubfolderEntries(context)) {
+            return true
+        }
+        if (runCatching { publicSubfolder.mkdirs() }.getOrDefault(false) && publicSubfolder.isDirectory) {
+            return true
+        }
+
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val targetRelativePath = "${Environment.DIRECTORY_DOWNLOADS}/$AUTO_BACKUP_SUBFOLDER/"
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, ".moodtrack_dir_init")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, targetRelativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val probeUri = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return false
+        runCatching { resolver.delete(probeUri, null, null) }
+        return publicSubfolder.isDirectory
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

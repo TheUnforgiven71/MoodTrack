@@ -236,7 +236,7 @@
     <string name="weekly_backup_reminder_body">Cela fait une semaine ! Exportez une sauvegarde JSON ou CSV hors ligne dans Réglages.</string>
 
     <string name="auto_backup_toggle">Sauvegarde auto hors ligne</string>
-    <string name="auto_backup_subtitle">Copie silencieuse JSON &amp; CSV par jour si nouveautés (zéro Internet, zéro accès étendu aux fichiers)</string>
+    <string name="auto_backup_subtitle">Copie silencieuse JSON &amp; CSV par jour si nouveautés, conservée 3 jours (zéro Internet, zéro accès étendu aux fichiers)</string>
     <string name="auto_backup_destination">Dossier : %1$s</string>
     <string name="auto_backup_formats">JSON + CSV</string>
     <string name="auto_backup_last">Dernière copie : %1$s</string>

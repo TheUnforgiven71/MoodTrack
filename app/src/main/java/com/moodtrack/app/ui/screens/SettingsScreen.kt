@@ -1,19 +1,20 @@
 package com.moodtrack.app.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -37,19 +38,13 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -57,14 +52,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -77,14 +69,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,7 +90,10 @@ import com.moodtrack.app.data.MoodEntry
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
-import com.moodtrack.app.ui.components.resolveTagIcon
+import com.moodtrack.app.ui.components.settings.CustomChoicesCard
+import com.moodtrack.app.ui.components.settings.OfflineUpdateInfoDialog
+import com.moodtrack.app.ui.components.settings.ReminderTimePickerDialog
+import com.moodtrack.app.ui.components.settings.ResetDataConfirmationDialog
 import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -110,7 +104,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     entries: List<MoodEntry>,
@@ -150,16 +144,6 @@ fun SettingsScreen(
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
 
-    // Custom options inputs
-    var newMoodEmoji by rememberSaveable { mutableStateOf("🤩") }
-    var newMoodLabel by rememberSaveable { mutableStateOf("") }
-    var newMoodScore by rememberSaveable { mutableIntStateOf(10) }
-    var scoreMenuExpanded by remember { mutableStateOf(false) }
-
-    var newPlaceLabel by rememberSaveable { mutableStateOf("") }
-    var newPeopleLabel by rememberSaveable { mutableStateOf("") }
-    var newActivityLabel by rememberSaveable { mutableStateOf("") }
-
     val appVersionName: String = BuildConfig.VERSION_NAME
     val exportedMsg = stringResource(R.string.toast_exported)
     val exportErrorMsg = stringResource(R.string.toast_export_error)
@@ -184,6 +168,7 @@ fun SettingsScreen(
         }
         action()
     }
+
     var canExactAlarms by remember {
         mutableStateOf(NotificationScheduler.canScheduleExactAlarms(context))
     }
@@ -204,27 +189,20 @@ fun SettingsScreen(
     }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+        contract = CreateBackupDocumentContract()
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val jsonStr = AutoBackupManager.buildBackupJson(
-                            versionName = appVersionName,
-                            entries = entries,
-                            moods = moods,
-                            places = places,
-                            people = people,
-                            activities = activities,
-                            reminderTimes = reminderTimes
-                        )
-                        val stream = context.contentResolver.openOutputStream(it)
-                            ?: error("Unable to open output stream")
-                        stream.use { out ->
-                            out.write(jsonStr.toByteArray(Charsets.UTF_8))
-                        }
-                    }.isSuccess
+                val ok = writeTextToUri(context, it) {
+                    AutoBackupManager.buildBackupJson(
+                        versionName = appVersionName,
+                        entries = entries,
+                        moods = moods,
+                        places = places,
+                        people = people,
+                        activities = activities,
+                        reminderTimes = reminderTimes
+                    )
                 }
                 onShowMessage(if (ok) exportedMsg else exportErrorMsg)
             }
@@ -232,19 +210,12 @@ fun SettingsScreen(
     }
 
     val exportCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
+        contract = CreateBackupDocumentContract()
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val csvStr = AutoBackupManager.buildHistoryCsv(entries)
-                        val stream = context.contentResolver.openOutputStream(it)
-                            ?: error("Unable to open output stream")
-                        stream.use { out ->
-                            out.write(csvStr.toByteArray(Charsets.UTF_8))
-                        }
-                    }.isSuccess
+                val ok = writeTextToUri(context, it) {
+                    AutoBackupManager.buildHistoryCsv(entries)
                 }
                 onShowMessage(if (ok) exportedMsg else exportErrorMsg)
             }
@@ -252,60 +223,12 @@ fun SettingsScreen(
     }
 
     val importFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = OpenBackupDocumentContract()
     ) { uri: Uri? ->
         uri?.let {
             coroutineScope.launch {
-                val imported = withContext(Dispatchers.IO) {
-                    val content = runCatching {
-                        context.contentResolver.openInputStream(it)?.use { stream ->
-                            stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
-                        }
-                    }.getOrNull()
-
-                    val trimmedContent = content?.trimStart().orEmpty()
-                    if (trimmedContent.isEmpty()) return@withContext null
-
-                    runCatching {
-                        when {
-                            trimmedContent.startsWith("{") ->
-                                AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(trimmedContent)
-                            trimmedContent.startsWith("[") ->
-                                MoodBackupPayload(entries = AutoBackupManager.backupJson.decodeFromString<List<MoodEntry>>(trimmedContent))
-                            else -> {
-                                val dataLines = trimmedContent.lines()
-                                    .drop(1)
-                                    .filter { line -> line.isNotBlank() }
-                                val csvEntries = dataLines.mapIndexedNotNull { idx, line ->
-                                    val parts = parseCsvLine(line)
-                                    if (parts.size < 3) return@mapIndexedNotNull null
-                                    MoodEntry(
-                                        id = parts.getOrNull(0)?.toLongOrNull() ?: (System.currentTimeMillis() + idx),
-                                        date = parts.getOrNull(1)?.takeIf { d -> d.isNotBlank() } ?: Instant.now().toString(),
-                                        score = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(1, 10) ?: 7,
-                                        place = parts.getOrNull(3) ?: "",
-                                        people = parts.getOrNull(4) ?: "",
-                                        activity = parts.getOrNull(5) ?: "",
-                                        note = parts.getOrNull(6) ?: ""
-                                    )
-                                }
-                                if (csvEntries.isEmpty() && dataLines.isNotEmpty()) null
-                                else MoodBackupPayload(entries = csvEntries)
-                            }
-                        }
-                    }.getOrNull()
-                }
-
-                val hasData = imported != null && (
-                    imported.entries.isNotEmpty() ||
-                        imported.moods.isNotEmpty() ||
-                        imported.places.isNotEmpty() ||
-                        imported.people.isNotEmpty() ||
-                        imported.activities.isNotEmpty() ||
-                        imported.reminderTimes.isNotEmpty()
-                    )
-
-                if (hasData && imported != null) {
+                val imported = readBackupPayloadFromUri(context, it)
+                if (imported != null && imported.hasAnyData()) {
                     if (imported.reminderTimes.isNotEmpty()) {
                         reminderTimes = imported.reminderTimes.distinct().sorted()
                         prefs.reminderTimes = reminderTimes
@@ -342,21 +265,17 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = languageMode == PreferencesManager.LANG_SYSTEM,
-                        onClick = { onLanguageModeChange(PreferencesManager.LANG_SYSTEM) },
-                        label = { Text(stringResource(R.string.lang_system)) }
-                    )
-                    FilterChip(
-                        selected = languageMode == PreferencesManager.LANG_FR,
-                        onClick = { onLanguageModeChange(PreferencesManager.LANG_FR) },
-                        label = { Text(stringResource(R.string.lang_fr)) }
-                    )
-                    FilterChip(
-                        selected = languageMode == PreferencesManager.LANG_EN,
-                        onClick = { onLanguageModeChange(PreferencesManager.LANG_EN) },
-                        label = { Text(stringResource(R.string.lang_en)) }
-                    )
+                    listOf(
+                        PreferencesManager.LANG_SYSTEM to R.string.lang_system,
+                        PreferencesManager.LANG_FR to R.string.lang_fr,
+                        PreferencesManager.LANG_EN to R.string.lang_en
+                    ).forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = languageMode == mode,
+                            onClick = { onLanguageModeChange(mode) },
+                            label = { Text(stringResource(labelRes)) }
+                        )
+                    }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -367,26 +286,22 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = themeMode == PreferencesManager.THEME_SYSTEM,
-                        onClick = { onThemeModeChange(PreferencesManager.THEME_SYSTEM) },
-                        label = { Text(stringResource(R.string.theme_system)) }
-                    )
-                    FilterChip(
-                        selected = themeMode == PreferencesManager.THEME_LIGHT,
-                        onClick = { onThemeModeChange(PreferencesManager.THEME_LIGHT) },
-                        label = { Text(stringResource(R.string.theme_light)) }
-                    )
-                    FilterChip(
-                        selected = themeMode == PreferencesManager.THEME_DARK,
-                        onClick = { onThemeModeChange(PreferencesManager.THEME_DARK) },
-                        label = { Text(stringResource(R.string.theme_dark)) }
-                    )
+                    listOf(
+                        PreferencesManager.THEME_SYSTEM to R.string.theme_system,
+                        PreferencesManager.THEME_LIGHT to R.string.theme_light,
+                        PreferencesManager.THEME_DARK to R.string.theme_dark
+                    ).forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            label = { Text(stringResource(labelRes)) }
+                        )
+                    }
                 }
             }
         }
 
-        // 2. Reminders & Notifications (AlarmManager + Custom TimePicker)
+        // 2. Reminders & Notifications
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -642,50 +557,23 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { triggerTestNotification { MoodNotificationWorker.showDailyMoodNotification(context) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.test_notification))
-                    }
-                    OutlinedButton(
-                        onClick = { triggerTestNotification { MoodNotificationWorker.showStreakRiskNotification(context) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.test_streak_notification))
-                    }
-                    OutlinedButton(
-                        onClick = { triggerTestNotification { MoodNotificationWorker.showWeeklyBackupNotification(context) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.test_weekly_backup_notification))
-                    }
+                    NotificationTestButton(
+                        label = stringResource(R.string.test_notification),
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showDailyMoodNotification(context) } }
+                    )
+                    NotificationTestButton(
+                        label = stringResource(R.string.test_streak_notification),
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showStreakRiskNotification(context) } }
+                    )
+                    NotificationTestButton(
+                        label = stringResource(R.string.test_weekly_backup_notification),
+                        onClick = { triggerTestNotification { MoodNotificationWorker.showWeeklyBackupNotification(context) } }
+                    )
                 }
             }
         }
 
-        // 3. Data Management (Backup & Restore)
+        // 3. Data Management
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -709,13 +597,35 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { exportJsonLauncher.launch("moodtrack_complete_backup_${LocalDate.now()}.json") },
+                        onClick = {
+                            coroutineScope.launch {
+                                val initialUri = AutoBackupManager.prepareManualBackupInitialUri(context)
+                                exportJsonLauncher.launch(
+                                    BackupDocumentCreateRequest(
+                                        fileName = "moodtrack_complete_backup_${LocalDate.now()}.json",
+                                        mimeType = "application/json",
+                                        initialUri = initialUri
+                                    )
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.export_json))
                     }
                     OutlinedButton(
-                        onClick = { exportCsvLauncher.launch("moodtrack_history_backup_${LocalDate.now()}.csv") },
+                        onClick = {
+                            coroutineScope.launch {
+                                val initialUri = AutoBackupManager.prepareManualBackupInitialUri(context)
+                                exportCsvLauncher.launch(
+                                    BackupDocumentCreateRequest(
+                                        fileName = "moodtrack_history_backup_${LocalDate.now()}.csv",
+                                        mimeType = "text/csv",
+                                        initialUri = initialUri
+                                    )
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.export_csv))
@@ -726,15 +636,21 @@ fun SettingsScreen(
 
                 OutlinedButton(
                     onClick = {
-                        importFileLauncher.launch(
-                            arrayOf(
-                                "application/json",
-                                "text/csv",
-                                "text/comma-separated-values",
-                                "text/plain",
-                                "application/octet-stream"
+                        coroutineScope.launch {
+                            val initialUri = AutoBackupManager.existingManualBackupInitialUri(context)
+                            importFileLauncher.launch(
+                                BackupDocumentOpenRequest(
+                                    mimeTypes = listOf(
+                                        "application/json",
+                                        "text/csv",
+                                        "text/comma-separated-values",
+                                        "text/plain",
+                                        "application/octet-stream"
+                                    ),
+                                    initialUri = initialUri
+                                )
                             )
-                        )
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -907,189 +823,19 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Customize Options (Moods, Places / Where, People / Who, Activities / What)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.custom_choices),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+        // 4. Customize Options
+        CustomChoicesCard(
+            moods = moods,
+            places = places,
+            people = people,
+            activities = activities,
+            onUpdateMoods = onUpdateMoods,
+            onUpdatePlaces = onUpdatePlaces,
+            onUpdatePeople = onUpdatePeople,
+            onUpdateActivities = onUpdateActivities
+        )
 
-                // Custom Moods
-                Text(
-                    text = stringResource(R.string.custom_moods),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    moods.forEachIndexed { idx, mood ->
-                        AssistChip(
-                            onClick = {},
-                            label = { Text("${mood.emoji} ${mood.label} (${mood.score}/10)") },
-                            trailingIcon = if (moods.size > 3) {
-                                {
-                                    IconButton(
-                                        onClick = {
-                                            onUpdateMoods(moods.filterIndexed { i, _ -> i != idx })
-                                        },
-                                        modifier = Modifier.size(16.dp)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    }
-                                }
-                            } else null
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = newMoodEmoji,
-                        onValueChange = { if (it.length <= 4) newMoodEmoji = it },
-                        singleLine = true,
-                        modifier = Modifier.width(58.dp)
-                    )
-                    OutlinedTextField(
-                        value = newMoodLabel,
-                        onValueChange = { newMoodLabel = it },
-                        placeholder = { Text(stringResource(R.string.hint_mood_name)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box {
-                        OutlinedButton(onClick = { scoreMenuExpanded = true }) {
-                            Text("$newMoodScore")
-                        }
-                        DropdownMenu(
-                            expanded = scoreMenuExpanded,
-                            onDismissRequest = { scoreMenuExpanded = false }
-                        ) {
-                            (10 downTo 1).forEach { s ->
-                                DropdownMenuItem(
-                                    text = { Text("$s / 10") },
-                                    onClick = {
-                                        newMoodScore = s
-                                        scoreMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    IconButton(onClick = {
-                        val trimmed = newMoodLabel.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onUpdateMoods(
-                                moods + CustomMoodItem(
-                                    score = newMoodScore,
-                                    emoji = newMoodEmoji.trim().ifEmpty { "😊" },
-                                    label = trimmed
-                                )
-                            )
-                            newMoodLabel = ""
-                        }
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                // Custom Places (Where)
-                CustomTagEditorSection(
-                    title = stringResource(R.string.custom_places),
-                    hint = stringResource(R.string.hint_place),
-                    items = places,
-                    inputValue = newPlaceLabel,
-                    onInputChange = { newPlaceLabel = it },
-                    onAdd = {
-                        val trimmed = newPlaceLabel.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onUpdatePlaces(
-                                places + CustomTagItem(
-                                    id = "custom_${System.currentTimeMillis()}",
-                                    label = trimmed,
-                                    icon = "fa-star"
-                                )
-                            )
-                            newPlaceLabel = ""
-                        }
-                    },
-                    onRemove = { idx ->
-                        if (places.size > 1) onUpdatePlaces(places.filterIndexed { i, _ -> i != idx })
-                    }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                // Custom People (Who)
-                CustomTagEditorSection(
-                    title = stringResource(R.string.custom_people),
-                    hint = stringResource(R.string.hint_people),
-                    items = people,
-                    inputValue = newPeopleLabel,
-                    onInputChange = { newPeopleLabel = it },
-                    onAdd = {
-                        val trimmed = newPeopleLabel.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onUpdatePeople(
-                                people + CustomTagItem(
-                                    id = "custom_${System.currentTimeMillis()}",
-                                    label = trimmed,
-                                    icon = "fa-star"
-                                )
-                            )
-                            newPeopleLabel = ""
-                        }
-                    },
-                    onRemove = { idx ->
-                        if (people.size > 1) onUpdatePeople(people.filterIndexed { i, _ -> i != idx })
-                    }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                // Custom Activities (What)
-                CustomTagEditorSection(
-                    title = stringResource(R.string.custom_activities),
-                    hint = stringResource(R.string.hint_activity),
-                    items = activities,
-                    inputValue = newActivityLabel,
-                    onInputChange = { newActivityLabel = it },
-                    onAdd = {
-                        val trimmed = newActivityLabel.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onUpdateActivities(
-                                activities + CustomTagItem(
-                                    id = "custom_${System.currentTimeMillis()}",
-                                    label = trimmed,
-                                    icon = "fa-star"
-                                )
-                            )
-                            newActivityLabel = ""
-                        }
-                    },
-                    onRemove = { idx ->
-                        if (activities.size > 1) onUpdateActivities(activities.filterIndexed { i, _ -> i != idx })
-                    }
-                )
-            }
-        }
-
-        // 5. Credits & Clean Dynamic Version right under MoodTrack
+        // 5. Credits & App Info
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -1104,10 +850,8 @@ fun SettingsScreen(
                 Image(
                     painter = painterResource(id = R.drawable.app_icon),
                     contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(56.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -1117,9 +861,7 @@ fun SettingsScreen(
                 )
                 SuggestionChip(
                     onClick = {},
-                    label = {
-                        Text(stringResource(R.string.app_version, appVersionName))
-                    }
+                    label = { Text(stringResource(R.string.app_version, appVersionName)) }
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -1131,6 +873,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(14.dp))
+
                 OutlinedButton(
                     onClick = onOpenPrivacyPolicy,
                     modifier = Modifier.fillMaxWidth(),
@@ -1194,304 +937,151 @@ fun SettingsScreen(
     }
 
     if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(
+        ReminderTimePickerDialog(
             initialHour = selectedHour,
             initialMinute = selectedMinute,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text(stringResource(R.string.select_time_title)) },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        selectedHour = timePickerState.hour
-                        selectedMinute = timePickerState.minute
-                        showTimePicker = false
-                    }
-                ) {
-                    Text(stringResource(R.string.btn_ok))
-                }
+            onConfirm = { hour, minute ->
+                selectedHour = hour
+                selectedMinute = minute
+                showTimePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            }
+            onDismiss = { showTimePicker = false }
         )
     }
 
     if (showResetDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetDialog = false },
-            title = { Text(stringResource(R.string.reset_modal_title)) },
-            text = { Text(stringResource(R.string.reset_modal_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetDialog = false
-                        reminderTimes = listOf("09:00", "20:00")
-                        remindersEnabled = true
-                        streakAlertsEnabled = true
-                        weeklyBackupAlertsEnabled = true
-                        autoBackupEnabled = false
-                        lastAutoBackupMillis = 0L
-                        AutoBackupManager.cancelDailyCheck(context)
-                        prefs.lastEntryMillis = 0L
-                        NotificationScheduler.rescheduleAll(context, reminderTimes, true)
-                        onResetAll()
-                    }
-                ) {
-                    Text(stringResource(R.string.btn_confirm_reset), color = MaterialTheme.colorScheme.error)
-                }
+        ResetDataConfirmationDialog(
+            onConfirm = {
+                showResetDialog = false
+                reminderTimes = listOf("09:00", "20:00")
+                remindersEnabled = true
+                streakAlertsEnabled = true
+                weeklyBackupAlertsEnabled = true
+                autoBackupEnabled = false
+                lastAutoBackupMillis = 0L
+                AutoBackupManager.cancelDailyCheck(context)
+                prefs.lastEntryMillis = 0L
+                NotificationScheduler.rescheduleAll(context, reminderTimes, true)
+                onResetAll()
             },
-            dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            }
+            onDismiss = { showResetDialog = false }
         )
     }
 
     if (showUpdateDialog) {
-        val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.55f).dp.coerceIn(180.dp, 420.dp)
-        AlertDialog(
-            onDismissRequest = { showUpdateDialog = false },
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SystemUpdate,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.update_dialog_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = maxDialogHeight)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.update_current_version_label),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.update_current_version_value,
-                                    appVersionName
-                                ),
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.WifiOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.update_offline_note_title),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.update_offline_note_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.update_how_to_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.update_how_to_step1, appVersionName),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.update_how_to_step2),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.update_how_to_step3),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showUpdateDialog = false
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/TheUnforgiven71/MoodTrack/releases/latest")
-                        )
-                        runCatching { context.startActivity(intent) }
-                    }
-                ) {
-                    Text(stringResource(R.string.update_open_releases_btn))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUpdateDialog = false }) {
-                    Text(stringResource(R.string.btn_close))
-                }
-            }
+        OfflineUpdateInfoDialog(
+            appVersionName = appVersionName,
+            onDismiss = { showUpdateDialog = false }
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CustomTagEditorSection(
-    title: String,
-    hint: String,
-    items: List<CustomTagItem>,
-    inputValue: String,
-    onInputChange: (String) -> Unit,
-    onAdd: () -> Unit,
-    onRemove: (Int) -> Unit
+private fun NotificationTestButton(
+    label: String,
+    onClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Notifications,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items.forEachIndexed { idx, item ->
-                AssistChip(
-                    onClick = {},
-                    leadingIcon = {
-                        Icon(
-                            imageVector = resolveTagIcon(item.icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(item.label) },
-                    trailingIcon = if (items.size > 1) {
-                        {
-                            IconButton(
-                                onClick = { onRemove(idx) },
-                                modifier = Modifier.size(16.dp)
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
-                            }
-                        }
-                    } else null
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = inputValue,
-                onValueChange = onInputChange,
-                placeholder = { Text(hint) },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onAdd,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label)
     }
 }
 
-private fun parseCsvLine(line: String): List<String> {
-    val result = mutableListOf<String>()
-    val current = StringBuilder()
-    var inQuotes = false
-    var i = 0
-    while (i < line.length) {
-        val ch = line[i]
-        when {
-            ch == '"' -> {
-                if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
-                    current.append('"')
-                    i++
-                } else {
-                    inQuotes = !inQuotes
-                }
-            }
-            ch == ',' && !inQuotes -> {
-                result.add(current.toString().trim())
-                current.setLength(0)
-            }
-            else -> current.append(ch)
+private suspend fun writeTextToUri(
+    context: Context,
+    uri: Uri,
+    buildContent: () -> String
+): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val text = buildContent()
+        val stream = context.contentResolver.openOutputStream(uri)
+            ?: error("Unable to open output stream")
+        stream.use { out ->
+            out.write(text.toByteArray(Charsets.UTF_8))
         }
-        i++
+    }.isSuccess
+}
+
+private suspend fun readBackupPayloadFromUri(
+    context: Context,
+    uri: Uri
+): MoodBackupPayload? = withContext(Dispatchers.IO) {
+    val content = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
+        }
+    }.getOrNull()
+
+    val trimmedContent = content?.trimStart().orEmpty()
+    if (trimmedContent.isEmpty()) return@withContext null
+
+    runCatching {
+        when {
+            trimmedContent.startsWith("{") ->
+                AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(trimmedContent)
+            trimmedContent.startsWith("[") ->
+                MoodBackupPayload(entries = AutoBackupManager.backupJson.decodeFromString<List<MoodEntry>>(trimmedContent))
+            else -> AutoBackupManager.parseCsvBackupPayload(trimmedContent)
+        }
+    }.getOrNull()
+}
+
+private fun MoodBackupPayload.hasAnyData(): Boolean =
+    entries.isNotEmpty() ||
+        moods.isNotEmpty() ||
+        places.isNotEmpty() ||
+        people.isNotEmpty() ||
+        activities.isNotEmpty() ||
+        reminderTimes.isNotEmpty()
+
+private data class BackupDocumentCreateRequest(
+    val fileName: String,
+    val mimeType: String,
+    val initialUri: Uri?
+)
+
+private data class BackupDocumentOpenRequest(
+    val mimeTypes: List<String>,
+    val initialUri: Uri?
+)
+
+private class CreateBackupDocumentContract :
+    ActivityResultContract<BackupDocumentCreateRequest, Uri?>() {
+    override fun createIntent(context: Context, input: BackupDocumentCreateRequest): Intent {
+        return Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = input.mimeType
+            putExtra(Intent.EXTRA_TITLE, input.fileName)
+            input.initialUri?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+        }
     }
-    result.add(current.toString().trim())
-    return result
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return intent.takeIf { resultCode == Activity.RESULT_OK }?.data
+    }
+}
+
+private class OpenBackupDocumentContract :
+    ActivityResultContract<BackupDocumentOpenRequest, Uri?>() {
+    override fun createIntent(context: Context, input: BackupDocumentOpenRequest): Intent {
+        return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, input.mimeTypes.toTypedArray())
+            input.initialUri?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+        }
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return intent.takeIf { resultCode == Activity.RESULT_OK }?.data
+    }
 }

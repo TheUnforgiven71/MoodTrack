@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.work.WorkManager
 import com.moodtrack.app.data.PreferencesManager
 import java.util.Calendar
+import java.util.Locale
 
 object NotificationScheduler {
 
@@ -31,6 +32,36 @@ object NotificationScheduler {
             alarmManager.canScheduleExactAlarms()
         } else {
             true
+        }
+    }
+
+    @SuppressLint("ScheduleExactAlarm")
+    private fun scheduleAlarmExactOrInexact(
+        context: Context,
+        triggerAtMillis: Long,
+        pendingIntent: PendingIntent
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (canScheduleExactAlarms(context)) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        } else {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        }
+    }
+
+    private fun cancelPendingAlarm(context: Context, pendingIntent: PendingIntent?) {
+        if (pendingIntent != null) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
         }
     }
 
@@ -74,15 +105,12 @@ object NotificationScheduler {
         return PendingIntent.getBroadcast(context, WEEKLY_BACKUP_ALARM_REQUEST_CODE, intent, flags)
     }
 
-    @SuppressLint("ScheduleExactAlarm")
     fun scheduleDailyReminder(
         context: Context,
         hourOfDay: Int,
         minute: Int,
         forceNextDay: Boolean = false
     ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
         val now = Calendar.getInstance()
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hourOfDay)
@@ -101,22 +129,9 @@ object NotificationScheduler {
             flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
 
-        if (canScheduleExactAlarms(context)) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                pendingIntent
-            )
-        }
+        scheduleAlarmExactOrInexact(context, target.timeInMillis, pendingIntent)
     }
 
-    @SuppressLint("ScheduleExactAlarm")
     fun scheduleStreakRiskReminder(context: Context, lastEntryMillis: Long) {
         cancelStreakRiskReminder(context)
 
@@ -130,40 +145,24 @@ object NotificationScheduler {
             return
         }
 
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pendingIntent = buildStreakPendingIntent(
             context = context,
             flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
 
-        if (canScheduleExactAlarms(context)) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        }
+        scheduleAlarmExactOrInexact(context, triggerAtMillis, pendingIntent)
     }
 
     fun cancelStreakRiskReminder(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val existing = buildStreakPendingIntent(
+        cancelPendingAlarm(
             context = context,
-            flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            pendingIntent = buildStreakPendingIntent(
+                context = context,
+                flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
         )
-        if (existing != null) {
-            alarmManager.cancel(existing)
-            existing.cancel()
-        }
     }
 
-    @SuppressLint("ScheduleExactAlarm")
     fun scheduleWeeklyBackupReminder(context: Context, forceNextWeek: Boolean = false) {
         cancelWeeklyBackupReminder(context)
 
@@ -184,37 +183,22 @@ object NotificationScheduler {
             }
         }
 
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pendingIntent = buildWeeklyBackupPendingIntent(
             context = context,
             flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
 
-        if (canScheduleExactAlarms(context)) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                pendingIntent
-            )
-        }
+        scheduleAlarmExactOrInexact(context, target.timeInMillis, pendingIntent)
     }
 
     fun cancelWeeklyBackupReminder(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val existing = buildWeeklyBackupPendingIntent(
+        cancelPendingAlarm(
             context = context,
-            flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            pendingIntent = buildWeeklyBackupPendingIntent(
+                context = context,
+                flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
         )
-        if (existing != null) {
-            alarmManager.cancel(existing)
-            existing.cancel()
-        }
     }
 
     fun rescheduleAll(context: Context, times: List<String>, enabled: Boolean) {
@@ -230,7 +214,7 @@ object NotificationScheduler {
             val minute = parts.getOrNull(1)?.toIntOrNull()
             if (hour != null && minute != null && hour in 0..23 && minute in 0..59) {
                 scheduleDailyReminder(context, hour, minute, forceNextDay = false)
-                validTimes.add(String.format(java.util.Locale.US, "%02d:%02d", hour, minute))
+                validTimes.add(String.format(Locale.US, "%02d:%02d", hour, minute))
             }
         }
         prefs.scheduledAlarmTimes = validTimes
@@ -240,7 +224,6 @@ object NotificationScheduler {
     }
 
     fun cancelAll(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val prefs = PreferencesManager(context)
         val toCancel = (prefs.scheduledAlarmTimes + prefs.reminderTimes).distinct()
 
@@ -249,16 +232,15 @@ object NotificationScheduler {
             val hour = parts.getOrNull(0)?.toIntOrNull()
             val minute = parts.getOrNull(1)?.toIntOrNull()
             if (hour != null && minute != null && hour in 0..23 && minute in 0..59) {
-                val existing = buildReminderPendingIntent(
+                cancelPendingAlarm(
                     context = context,
-                    hourOfDay = hour,
-                    minute = minute,
-                    flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                    pendingIntent = buildReminderPendingIntent(
+                        context = context,
+                        hourOfDay = hour,
+                        minute = minute,
+                        flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                    )
                 )
-                if (existing != null) {
-                    alarmManager.cancel(existing)
-                    existing.cancel()
-                }
             }
         }
         prefs.scheduledAlarmTimes = emptyList()

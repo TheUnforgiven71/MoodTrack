@@ -159,10 +159,8 @@ private fun MoodTrackSplashOverlay() {
             Image(
                 painter = painterResource(id = R.drawable.app_icon),
                 contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(96.dp)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(

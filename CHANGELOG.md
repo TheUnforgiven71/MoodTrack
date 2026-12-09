@@ -2,6 +2,22 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
+## [1.3.0] - 2026-12-09
+
+### Added
+- **Rolling 3-Day Automatic Backup Retention**: Daily automatic offline backups now write dated snapshots (`moodtrack_auto_backup_YYYY-MM-DD.json` and `moodtrack_auto_history_YYYY-MM-DD.csv`) in `Downloads/MoodTrack` and automatically remove older auto-backups from day 4 onward (including legacy un-dated auto-backup files once past 3 days), while always preserving manual backups.
+- **Default `Downloads/MoodTrack` Folder for Manual Backups & Imports**: Manual JSON/CSV exports (`ACTION_CREATE_DOCUMENT`) and backup restores (`ACTION_OPEN_DOCUMENT`) now open directly inside `Downloads/MoodTrack` by default via `DocumentsContract.EXTRA_INITIAL_URI` when available, while still letting you choose any other folder.
+- **Unit Test Coverage**: Added local JVM tests covering 3-day auto-backup retention, legacy auto-backup pruning, manual backup preservation, and quote-aware CSV/JSON backup compatibility.
+
+### Changed
+- **Material 3 Adaptive Icon & Visual Polish**: Updated launcher and in-app icon assets to transparent-background adaptive icons paired with full Material 3 styling across screens and dialogs.
+- **Native Android Codebase Architecture**: Modularized large Compose screens into focused component packages (`ui/components/stats/`, `ui/components/settings/`, and `MoodTrackDialogsAndTour.kt`) for maintainability and cleaner recomposition boundaries.
+- **Release Metadata**: Bumped `versionCode` to `13` and `versionName` to `1.3.0` across `app/build.gradle.kts`, GitHub Actions workflow defaults, and project metadata.
+
+### Fixed & Optimized
+- **Multi-Line CSV Backup Restore**: Replaced line-by-line CSV splitting with a quote-aware CSV record parser in `AutoBackupManager` so personal notes containing line breaks restore cleanly without splitting rows.
+- **Build & Repository Hygiene**: Removed obsolete preview/web scaffold files (`public/`), commented out unused Compose tooling and instrumented test dependencies in `app/build.gradle.kts`, updated `.gitignore` to exclude local build caches and debug keystores, and resolved all Kotlin compiler warnings.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added

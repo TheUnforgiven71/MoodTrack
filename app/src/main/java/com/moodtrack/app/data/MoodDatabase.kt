@@ -24,7 +24,7 @@ abstract class MoodDatabase : RoomDatabase() {
                     MoodDatabase::class.java,
                     "moodtrack_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
                 instance
