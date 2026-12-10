@@ -35,7 +35,26 @@ Bundled typography files remain subject to their respective upstream licenses:
 - Plus Jakarta Sans (Tokotype) — SIL Open Font License 1.1
 - JetBrains Mono (JetBrains) — SIL Open Font License 1.1
 
-6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+6. AI-ASSISTED DEVELOPMENT & GOOGLE AI STUDIO / GEMINI DISCLOSURE
+For transparency, this application was created and iterated ("vibecoded") with
+the assistance of Google AI Studio and Google Gemini models. Under the Google
+Terms of Service and Gemini API Additional Terms of Service
+(https://ai.google.dev/gemini-api/terms):
+- Ownership: Google does not claim ownership over the generated output, and the
+  repository as assembled, customized, and maintained is published by
+  TheUnforgiven71 under the terms of this License.
+- Non-Exclusivity of Generated Patterns: Because generative AI may produce
+  identical or similar outputs in response to other prompts, Google reserves the
+  right to generate the same or similar code or content for other users. Nothing
+  in this License restricts others from independently generating similar code.
+- Prohibited Use & Non-Medical Scope: MoodTrack is a personal offline mood
+  journal—not a medical device—and does not provide medical, clinical, or
+  diagnostic advice, consistent with Google's Generative AI Prohibited Use
+  Policy (https://policies.google.com/terms/generative-ai/use-policy).
+- No Endorsement: MoodTrack is an independent project and is not sponsored,
+  endorsed, or warranted by Google.
+
+7. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

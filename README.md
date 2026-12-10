@@ -34,6 +34,11 @@ A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **
 - **100% On-Device**: Entries, notes, reminders (`AlarmManager`), analytics, and optional scoped `Downloads/MoodTrack` backups never leave your phone.
 - **Requirements**: Android 8.0 Oreo (API 26) or newer (targets Android 15 / API 35).
 
+### License & Transparency
+
+- **Built with Google AI Studio & Gemini**: Developed with AI assistance ("vibecoded"); Google claims no ownership over generated outputs while retaining the right to generate similar code for others under the [Gemini API Terms](https://ai.google.dev/gemini-api/terms) and [Generative AI Prohibited Use Policy](https://policies.google.com/terms/generative-ai/use-policy). MoodTrack is an independent personal journal (not a medical device or medical advice) and is not endorsed by Google.
+- **Source-Available Non-Commercial**: Free for personal use and public inspection; commercial use or reuse of the code/assets requires prior permission and credit to **TheUnforgiven71** (see [`LICENSE`](LICENSE)).
+
 ---
 
 ## 🇫🇷 Français
@@ -50,3 +55,8 @@ A 100% offline, privacy-first mood journal for Android built with **Kotlin**, **
 - **Zéro Internet & zéro suivi** : Aucune permission réseau (`INTERNET`, `ACCESS_NETWORK_STATE`) ni accès étendu aux fichiers ; sauvegarde cloud Android désactivée (`android:allowBackup="false"`).
 - **100 % sur votre appareil** : Entrées, rappels (`AlarmManager`), analyses et sauvegardes locales dans `Downloads/MoodTrack` restent strictement hors ligne.
 - **Compatibilité** : Android 8.0 Oreo (API 26) minimum — cible Android 15 (API 35).
+
+### Licence & Transparence
+
+- **Réalisée avec Google AI Studio & Gemini** : Application développée avec assistance IA (*vibecoded*) ; selon les [conditions Gemini API](https://ai.google.dev/gemini-api/terms) et la [politique d'utilisation générative](https://policies.google.com/terms/generative-ai/use-policy), Google ne revendique pas la propriété du code généré mais peut produire des résultats similaires pour d'autres utilisateurs. MoodTrack est un journal personnel indépendant (non affilié à Google, sans vocation médicale).
+- **Source consultable & usage non commercial** : Gratuite pour un usage personnel ; toute utilisation commerciale ou réutilisation totale/partielle nécessite l'accord préalable et le crédit de **TheUnforgiven71** (voir [`LICENSE`](LICENSE)).
