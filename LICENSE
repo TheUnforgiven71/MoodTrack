@@ -1,0 +1,45 @@
+MoodTrack Source-Available Non-Commercial License
+Copyright (c) 2026 TheUnforgiven71
+Official Repository: https://github.com/TheUnforgiven71/MoodTrack
+
+This license governs the use, inspection, and reuse of the MoodTrack software,
+source code, and associated assets (collectively, the "Software"), in alignment
+with the terms stated inside the application's Privacy Policy and Credits.
+
+1. SOURCE AVAILABILITY & PERSONAL USE
+The Software is 100% source-available for transparency and security auditing.
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+the Software to view and review the source code on GitHub, and to compile,
+install, and run the Software solely for personal, non-commercial use.
+
+2. NO COMMERCIAL OR FOR-PROFIT USE
+The Software is completely free to use and must not be used for profit. You may
+not sell, monetize, bundle with paid products or ads, offer as a commercial
+service, or otherwise exploit the Software (in whole or in part) for any
+commercial purpose without prior written permission from the copyright holder.
+
+3. RESTRICTIONS ON REUSE & DERIVATIVE WORKS
+You may not copy, extract, modify, republish, or reuse all or any part of the
+Software (including source code, application architecture, or custom visual
+assets) in another project, application, or public distribution without first
+requesting and obtaining explicit permission from the copyright holder.
+
+4. ATTRIBUTION (CREDIT)
+For any reuse, fork, or redistribution authorized by the copyright holder, the
+above copyright notice, this license text, and clear credit to "TheUnforgiven71"
+(including a link to https://github.com/TheUnforgiven71/MoodTrack) must be
+preserved and displayed prominently.
+
+5. THIRD-PARTY ASSETS
+Bundled typography files remain subject to their respective upstream licenses:
+- Plus Jakarta Sans (Tokotype) — SIL Open Font License 1.1
+- JetBrains Mono (JetBrains) — SIL Open Font License 1.1
+
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
