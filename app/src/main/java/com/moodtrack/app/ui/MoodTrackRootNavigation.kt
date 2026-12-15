@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +73,9 @@ import com.moodtrack.app.ui.components.AppGuideDialog
 import com.moodtrack.app.ui.components.SpotlightTourOverlay
 import com.moodtrack.app.ui.components.StreakSummary
 import com.moodtrack.app.ui.components.StreakSummaryDialog
+import com.moodtrack.app.ui.components.stats.EvolutionChartGrouping
+import com.moodtrack.app.ui.components.stats.EvolutionFullscreenOverlay
+import com.moodtrack.app.ui.components.stats.EvolutionTimeFilter
 import com.moodtrack.app.ui.screens.DashboardScreen
 import com.moodtrack.app.ui.screens.EntryScreen
 import com.moodtrack.app.ui.screens.HistoryScreen
@@ -161,6 +165,19 @@ fun MoodTrackRootNavigation(
     var resumeTourAfterGuide by rememberSaveable { mutableStateOf(false) }
     var pendingTutorialTrigger by rememberSaveable { mutableStateOf(!prefs.hasSeenTutorial) }
 
+    val localDateSaver = remember {
+        Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
+    }
+    var statsTimeFilter by rememberSaveable { mutableStateOf(EvolutionTimeFilter.ALL) }
+    var statsCustomStartDate by rememberSaveable(stateSaver = localDateSaver) {
+        mutableStateOf(LocalDate.now().minusDays(30))
+    }
+    var statsCustomEndDate by rememberSaveable(stateSaver = localDateSaver) {
+        mutableStateOf(LocalDate.now())
+    }
+    var statsChartGrouping by rememberSaveable { mutableStateOf(EvolutionChartGrouping.LATEST) }
+    var showEvolutionFullscreen by rememberSaveable { mutableStateOf(false) }
+
     var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
     var infoPillBounds by remember { mutableStateOf<Rect?>(null) }
     var statsTabBounds by remember { mutableStateOf<Rect?>(null) }
@@ -172,6 +189,7 @@ fun MoodTrackRootNavigation(
             selectedTab = initialTab
             showPrivacyPolicy = false
             showInfoGuideDialog = false
+            showEvolutionFullscreen = false
             tutorialStep = null
             resumeTourAfterGuide = false
         }
@@ -420,6 +438,7 @@ fun MoodTrackRootNavigation(
                                 selectedTab = tab
                                 showPrivacyPolicy = false
                                 showInfoGuideDialog = false
+                                showEvolutionFullscreen = false
                             },
                             modifier = tabModifier,
                             icon = {
@@ -456,6 +475,15 @@ fun MoodTrackRootNavigation(
                 MoodTrackTab.STATS -> DashboardScreen(
                     entries = localizedEntries,
                     moods = moods,
+                    timeFilter = statsTimeFilter,
+                    onTimeFilterChange = { statsTimeFilter = it },
+                    customStartDate = statsCustomStartDate,
+                    onCustomStartDateChange = { statsCustomStartDate = it },
+                    customEndDate = statsCustomEndDate,
+                    onCustomEndDateChange = { statsCustomEndDate = it },
+                    chartGrouping = statsChartGrouping,
+                    onChartGroupingChange = { statsChartGrouping = it },
+                    onOpenEvolutionFullscreen = { showEvolutionFullscreen = true },
                     modifier = Modifier.padding(innerPadding)
                 )
                 MoodTrackTab.HISTORY -> HistoryScreen(
@@ -618,6 +646,22 @@ fun MoodTrackRootNavigation(
                     onSkip = { finishTutorial() }
                 )
             }
+        }
+
+        if (showEvolutionFullscreen && selectedTab == MoodTrackTab.STATS) {
+            EvolutionFullscreenOverlay(
+                entries = localizedEntries,
+                moods = moods,
+                timeFilter = statsTimeFilter,
+                onTimeFilterChange = { statsTimeFilter = it },
+                customStartDate = statsCustomStartDate,
+                onCustomStartDateChange = { statsCustomStartDate = it },
+                customEndDate = statsCustomEndDate,
+                onCustomEndDateChange = { statsCustomEndDate = it },
+                chartGrouping = statsChartGrouping,
+                onChartGroupingChange = { statsChartGrouping = it },
+                onDismiss = { showEvolutionFullscreen = false }
+            )
         }
     }
 }

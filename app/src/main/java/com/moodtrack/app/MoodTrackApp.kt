@@ -6,10 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.moodtrack.app.data.AutoBackupManager
+import com.moodtrack.app.data.MoodBackupPayload
 import com.moodtrack.app.data.MoodDatabase
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.NotificationScheduler
@@ -58,22 +58,20 @@ class MoodTrackApp : Application() {
         }
 
         fun createNotificationChannels(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val localizedCtx = localizedContext(context)
-                val reminderChannel = NotificationChannel(
-                    REMINDER_CHANNEL_ID,
-                    localizedCtx.getString(R.string.notification_channel_name),
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = localizedCtx.getString(R.string.reminders_subtitle)
-                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                    enableVibration(true)
-                    enableLights(true)
-                }
-
-                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.createNotificationChannel(reminderChannel)
+            val localizedCtx = localizedContext(context)
+            val reminderChannel = NotificationChannel(
+                REMINDER_CHANNEL_ID,
+                localizedCtx.getString(R.string.notification_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = localizedCtx.getString(R.string.reminders_subtitle)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                enableVibration(true)
+                enableLights(true)
             }
+
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(reminderChannel)
         }
     }
 
@@ -95,7 +93,23 @@ class MoodTrackApp : Application() {
         applicationScope.launch {
             try {
                 database.openHelper.writableDatabase
-                val count = database.moodDao().getTotalEntriesCount()
+                var count = database.moodDao().getTotalEntriesCount()
+                if (BuildConfig.DEBUG && (!prefs.hasSeededPreviewSampleV2 || count == 0)) {
+                    val sampleJson = runCatching {
+                        assets.open("preview_sample_50.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    }.getOrNull()
+                    if (!sampleJson.isNullOrBlank()) {
+                        val payload = runCatching {
+                            AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(sampleJson)
+                        }.getOrNull()
+                        if (payload != null && payload.entries.isNotEmpty()) {
+                            database.moodDao().insertAll(payload.entries)
+                            prefs.markDataModified()
+                            count = database.moodDao().getTotalEntriesCount()
+                            prefs.hasSeededPreviewSampleV2 = true
+                        }
+                    }
+                }
                 if (count > 0 && prefs.lastEntryMillis == 0L) {
                     val latest = database.moodDao().getAllEntryDatesDesc()
                         .mapNotNull { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }

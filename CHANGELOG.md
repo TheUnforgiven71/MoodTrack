@@ -2,6 +2,21 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
+## [1.4.0] - 2026-12-15
+
+### Added
+- **Horizontally Scrollable Full-History Evolution Chart**: Replaced the capped 12-point view on the *Stats* **Evolution** curve with a horizontally scrollable plot across all entries (`Entries`, `By Day`, `By Week`) anchored to a fixed Y-axis scale (`0–10`) and interactive tap-to-inspect tooltips, automatically scrolled to the latest entries.
+- **Immersive Landscape Fullscreen Evolution View**: Added a fullscreen toggle button on the *Evolution* card opening `EvolutionFullscreenOverlay` in landscape mode with hidden system bars, timeframe & grouping controls, point inspection, and system back / toolbar arrow dismissal back to the classic portrait layout.
+
+### Changed
+- **Launcher & Notification Icon Polish**: Restored a soft lavender adaptive launcher icon background (`#DFD2FF`) without black framing in the app drawer, updated the notification small icon to a clean monochrome white vector tinted with MoodTrack purple (`#6750A4`), and aligned launcher adaptive icon descriptors into `mipmap-anydpi/`.
+- **Evolution Grouping Label**: Renamed the first Evolution grouping chip from *Latest / Récents* to *Entries / Saisies* to match full-history browsing.
+- **Release Metadata**: Bumped `versionCode` to `14` and `versionName` to `1.4.0` across `app/build.gradle.kts`, GitHub Actions workflow defaults, README, and project metadata.
+
+### Fixed & Optimized
+- **Android Lint & KTX Cleanups**: Fixed three `StringFormatInvalid` errors on `"100 %"` French strings (`formatted="false"`), resolved `UnusedResources` and `ObsoleteSdkInt` warnings (`ic_launcher_background`, `MoodTrackApp`, `mipmap-anydpi`), adopted Android KTX (`String.toUri()`, `SharedPreferences.edit { }`), and replaced ASCII range hyphens/ellipses with typographic characters.
+- **Settings Modularization**: Extracted Storage Access Framework document contracts and backup file URI I/O helpers from `SettingsScreen.kt` into `BackupDocumentHelper.kt` for cleaner separation and maintainability.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

@@ -16,6 +16,8 @@ captures/
 local.properties
 .DS_Store
 *.log
+moodtrack_preview_sample_*.json
+app/src/debug/assets/preview_sample_*.json
 
 # Secrets & Android signing keystores (NEVER commit!)
 .env*

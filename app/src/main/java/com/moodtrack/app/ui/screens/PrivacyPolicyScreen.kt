@@ -1,8 +1,8 @@
 package com.moodtrack.app.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -277,7 +277,7 @@ fun PrivacyPolicyDialog(
                                 TextButton(onClick = {
                                     val intent = Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("https://fonts.google.com/specimen/Plus+Jakarta+Sans")
+                                        "https://fonts.google.com/specimen/Plus+Jakarta+Sans".toUri()
                                     )
                                     runCatching { context.startActivity(intent) }
                                 }) {
@@ -320,7 +320,7 @@ fun PrivacyPolicyDialog(
                                 TextButton(onClick = {
                                     val intent = Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("https://www.jetbrains.com/lp/mono/")
+                                        "https://www.jetbrains.com/lp/mono/".toUri()
                                     )
                                     runCatching { context.startActivity(intent) }
                                 }) {

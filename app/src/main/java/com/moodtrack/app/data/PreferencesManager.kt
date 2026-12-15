@@ -2,6 +2,7 @@ package com.moodtrack.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -174,46 +175,50 @@ class PreferencesManager(context: Context) {
 
     var themeMode: String
         get() = prefs.getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM
-        set(value) = prefs.edit().putString(KEY_THEME_MODE, value).apply()
+        set(value) = prefs.edit { putString(KEY_THEME_MODE, value) }
 
     var languageMode: String
         get() = prefs.getString(KEY_LANGUAGE_MODE, LANG_SYSTEM) ?: LANG_SYSTEM
-        set(value) = prefs.edit().putString(KEY_LANGUAGE_MODE, value).apply()
+        set(value) = prefs.edit { putString(KEY_LANGUAGE_MODE, value) }
 
     var remindersEnabled: Boolean
         get() = prefs.getBoolean(KEY_REMINDERS_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_REMINDERS_ENABLED, value) }
 
     var streakAlertsEnabled: Boolean
         get() = prefs.getBoolean(KEY_STREAK_ALERTS_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_STREAK_ALERTS_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_STREAK_ALERTS_ENABLED, value) }
 
     var weeklyBackupAlertsEnabled: Boolean
         get() = prefs.getBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, value) }
 
     var lastEntryMillis: Long
         get() = prefs.getLong(KEY_LAST_ENTRY_MILLIS, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_ENTRY_MILLIS, value).apply()
+        set(value) = prefs.edit { putLong(KEY_LAST_ENTRY_MILLIS, value) }
 
     var autoBackupEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_BACKUP_ENABLED, value) }
 
     var lastAutoBackupMillis: Long
         get() = prefs.getLong(KEY_LAST_AUTO_BACKUP_MILLIS, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_AUTO_BACKUP_MILLIS, value).apply()
+        set(value) = prefs.edit { putLong(KEY_LAST_AUTO_BACKUP_MILLIS, value) }
 
     var lastDataModifiedMillis: Long
         get() = prefs.getLong(KEY_LAST_DATA_MODIFIED_MILLIS, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, value).apply()
+        set(value) = prefs.edit { putLong(KEY_LAST_DATA_MODIFIED_MILLIS, value) }
 
     var hasSeenTutorial: Boolean
         get() = prefs.getBoolean(KEY_HAS_SEEN_TUTORIAL, false)
-        set(value) = prefs.edit().putBoolean(KEY_HAS_SEEN_TUTORIAL, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_HAS_SEEN_TUTORIAL, value) }
+
+    var hasSeededPreviewSampleV2: Boolean
+        get() = prefs.getBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V2, false)
+        set(value) = prefs.edit { putBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V2, value) }
 
     fun markDataModified(timestampMillis: Long = System.currentTimeMillis()) {
-        prefs.edit().putLong(KEY_LAST_DATA_MODIFIED_MILLIS, timestampMillis).apply()
+        prefs.edit { putLong(KEY_LAST_DATA_MODIFIED_MILLIS, timestampMillis) }
     }
 
     var reminderTimes: List<String>
@@ -223,10 +228,10 @@ class PreferencesManager(context: Context) {
             return raw.split(",").map { it.trim() }.filter { it.contains(":") }.sorted()
         }
         set(value) {
-            prefs.edit()
-                .putString(KEY_REMINDER_TIMES, value.distinct().sorted().joinToString(","))
-                .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
-                .apply()
+            prefs.edit {
+                putString(KEY_REMINDER_TIMES, value.distinct().sorted().joinToString(","))
+                putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+            }
         }
 
     var scheduledAlarmTimes: List<String>
@@ -236,7 +241,7 @@ class PreferencesManager(context: Context) {
             return raw.split(",").map { it.trim() }.filter { it.contains(":") }
         }
         set(value) {
-            prefs.edit().putString(KEY_SCHEDULED_ALARMS, value.distinct().joinToString(",")).apply()
+            prefs.edit { putString(KEY_SCHEDULED_ALARMS, value.distinct().joinToString(",")) }
         }
 
     fun getMoods(isFrench: Boolean): List<CustomMoodItem> {
@@ -247,10 +252,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun saveMoods(items: List<CustomMoodItem>) {
-        prefs.edit()
-            .putString(KEY_CUSTOM_MOODS, json.encodeToString(items))
-            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
-            .apply()
+        prefs.edit {
+            putString(KEY_CUSTOM_MOODS, json.encodeToString(items))
+            putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+        }
     }
 
     fun getPlaces(isFrench: Boolean): List<CustomTagItem> {
@@ -261,10 +266,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun savePlaces(items: List<CustomTagItem>) {
-        prefs.edit()
-            .putString(KEY_CUSTOM_PLACES, json.encodeToString(items))
-            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
-            .apply()
+        prefs.edit {
+            putString(KEY_CUSTOM_PLACES, json.encodeToString(items))
+            putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+        }
     }
 
     fun getPeople(isFrench: Boolean): List<CustomTagItem> {
@@ -275,10 +280,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun savePeople(items: List<CustomTagItem>) {
-        prefs.edit()
-            .putString(KEY_CUSTOM_PEOPLE, json.encodeToString(items))
-            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
-            .apply()
+        prefs.edit {
+            putString(KEY_CUSTOM_PEOPLE, json.encodeToString(items))
+            putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+        }
     }
 
     fun getActivities(isFrench: Boolean): List<CustomTagItem> {
@@ -289,10 +294,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun saveActivities(items: List<CustomTagItem>) {
-        prefs.edit()
-            .putString(KEY_CUSTOM_ACTIVITIES, json.encodeToString(items))
-            .putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
-            .apply()
+        prefs.edit {
+            putString(KEY_CUSTOM_ACTIVITIES, json.encodeToString(items))
+            putLong(KEY_LAST_DATA_MODIFIED_MILLIS, System.currentTimeMillis())
+        }
     }
 
     fun migrateActivitiesIfNeeded(isFrench: Boolean): Boolean {
@@ -313,28 +318,28 @@ class PreferencesManager(context: Context) {
                 saveActivities(normalized)
             }
         }
-        prefs.edit().putBoolean(KEY_MIGRATED_ACTIVITIES_V105, true).apply()
+        prefs.edit { putBoolean(KEY_MIGRATED_ACTIVITIES_V105, true) }
         return true
     }
 
     fun resetDefaults() {
-        prefs.edit()
-            .putString(KEY_THEME_MODE, THEME_SYSTEM)
-            .putString(KEY_LANGUAGE_MODE, LANG_SYSTEM)
-            .putBoolean(KEY_REMINDERS_ENABLED, true)
-            .putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
-            .putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
-            .putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
-            .putBoolean(KEY_HAS_SEEN_TUTORIAL, false)
-            .putString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS)
-            .remove(KEY_LAST_ENTRY_MILLIS)
-            .remove(KEY_LAST_AUTO_BACKUP_MILLIS)
-            .remove(KEY_LAST_DATA_MODIFIED_MILLIS)
-            .remove(KEY_CUSTOM_MOODS)
-            .remove(KEY_CUSTOM_PLACES)
-            .remove(KEY_CUSTOM_PEOPLE)
-            .remove(KEY_CUSTOM_ACTIVITIES)
-            .apply()
+        prefs.edit {
+            putString(KEY_THEME_MODE, THEME_SYSTEM)
+            putString(KEY_LANGUAGE_MODE, LANG_SYSTEM)
+            putBoolean(KEY_REMINDERS_ENABLED, true)
+            putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
+            putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
+            putBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+            putBoolean(KEY_HAS_SEEN_TUTORIAL, false)
+            putString(KEY_REMINDER_TIMES, DEFAULT_REMINDERS)
+            remove(KEY_LAST_ENTRY_MILLIS)
+            remove(KEY_LAST_AUTO_BACKUP_MILLIS)
+            remove(KEY_LAST_DATA_MODIFIED_MILLIS)
+            remove(KEY_CUSTOM_MOODS)
+            remove(KEY_CUSTOM_PLACES)
+            remove(KEY_CUSTOM_PEOPLE)
+            remove(KEY_CUSTOM_ACTIVITIES)
+        }
     }
 
     companion object {
@@ -356,6 +361,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_CUSTOM_ACTIVITIES = "custom_activities_json"
         private const val KEY_MIGRATED_ACTIVITIES_V105 = "migrated_activities_v105"
         private const val KEY_HAS_SEEN_TUTORIAL = "has_seen_tutorial"
+        private const val KEY_PREVIEW_SAMPLE_SEEDED_V2 = "preview_sample_seeded_v2"
         private const val DEFAULT_REMINDERS = "09:00,20:00"
 
         const val THEME_SYSTEM = "system"

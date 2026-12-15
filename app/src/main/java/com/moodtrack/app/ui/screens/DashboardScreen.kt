@@ -3,6 +3,7 @@ package com.moodtrack.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
@@ -38,6 +40,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,18 +53,19 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,34 +79,27 @@ import com.moodtrack.app.data.MoodPredictionEngine
 import com.moodtrack.app.data.MoodSummaryGenerator
 import com.moodtrack.app.data.MoodSummaryTone
 import com.moodtrack.app.ui.components.MoodCalendarCard
-import com.moodtrack.app.ui.components.stats.ChartPoint
 import com.moodtrack.app.ui.components.stats.CombinedContextsCorrelationSection
 import com.moodtrack.app.ui.components.stats.CorrelationSection
 import com.moodtrack.app.ui.components.stats.DailyActivityHeatmapCard
+import com.moodtrack.app.ui.components.stats.EvolutionChartGrouping
 import com.moodtrack.app.ui.components.stats.EvolutionLineChart
+import com.moodtrack.app.ui.components.stats.EvolutionTimeFilter
 import com.moodtrack.app.ui.components.stats.HourlyBucket
 import com.moodtrack.app.ui.components.stats.MoodDonutChart
 import com.moodtrack.app.ui.components.stats.MoodPredictionsCard
 import com.moodtrack.app.ui.components.stats.MoodSpiderCard
 import com.moodtrack.app.ui.components.stats.NotesCorrelationSection
+import com.moodtrack.app.ui.components.stats.buildEvolutionChartPoints
 import com.moodtrack.app.ui.components.stats.computeCorrelations
-import java.time.DayOfWeek
+import com.moodtrack.app.ui.components.stats.filterEvolutionEntries
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
 import java.util.Locale
-
-private enum class TimeFilter {
-    ALL, TODAY, THIS_WEEK, THIS_MONTH, LAST_30, CUSTOM
-}
-
-private enum class ChartGrouping {
-    LATEST, DAY, WEEK
-}
 
 private enum class StatsDetailTab {
     RADAR, BARS, CORRELATIONS, CALENDAR, PREDICTIONS
@@ -113,30 +110,26 @@ private enum class StatsDetailTab {
 fun DashboardScreen(
     entries: List<MoodEntry>,
     moods: List<CustomMoodItem>,
+    timeFilter: EvolutionTimeFilter,
+    onTimeFilterChange: (EvolutionTimeFilter) -> Unit,
+    customStartDate: LocalDate,
+    onCustomStartDateChange: (LocalDate) -> Unit,
+    customEndDate: LocalDate,
+    onCustomEndDateChange: (LocalDate) -> Unit,
+    chartGrouping: EvolutionChartGrouping,
+    onChartGroupingChange: (EvolutionChartGrouping) -> Unit,
+    onOpenEvolutionFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var timeFilter by rememberSaveable { mutableStateOf(TimeFilter.ALL) }
     var filterMenuExpanded by remember { mutableStateOf(false) }
-    var chartGrouping by rememberSaveable { mutableStateOf(ChartGrouping.LATEST) }
     var statsDetailTab by rememberSaveable { mutableStateOf(StatsDetailTab.RADAR) }
     var weightedMode by rememberSaveable { mutableStateOf(false) }
     var showWeightingInfo by rememberSaveable { mutableStateOf(false) }
 
-    val localDateSaver = remember {
-        Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
-    }
-    var customStartDate by rememberSaveable(stateSaver = localDateSaver) {
-        mutableStateOf(LocalDate.now().minusDays(30))
-    }
-    var customEndDate by rememberSaveable(stateSaver = localDateSaver) {
-        mutableStateOf(LocalDate.now())
-    }
     var showStartPicker by rememberSaveable { mutableStateOf(false) }
     var showEndPicker by rememberSaveable { mutableStateOf(false) }
 
-    val dateShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM") }
     val dateTimeShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm") }
-    val timeOnlyFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val dateFullFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
     val zone = remember { ZoneId.systemDefault() }
 
@@ -150,76 +143,17 @@ fun DashboardScreen(
     }
 
     val filtered = remember(parsedEntries, timeFilter, customStartDate, customEndDate, zone) {
-        val today = LocalDate.now(zone)
-        when (timeFilter) {
-            TimeFilter.ALL -> parsedEntries
-            TimeFilter.TODAY -> parsedEntries.filter { it.second.toLocalDate() == today }
-            TimeFilter.THIS_WEEK -> {
-                val startOfWeek = today.with(DayOfWeek.MONDAY)
-                parsedEntries.filter { !it.second.toLocalDate().isBefore(startOfWeek) }
-            }
-            TimeFilter.THIS_MONTH -> {
-                val startOfMonth = today.withDayOfMonth(1)
-                parsedEntries.filter { !it.second.toLocalDate().isBefore(startOfMonth) }
-            }
-            TimeFilter.LAST_30 -> {
-                val cutoff = today.minusDays(30)
-                parsedEntries.filter { !it.second.toLocalDate().isBefore(cutoff) }
-            }
-            TimeFilter.CUSTOM -> {
-                parsedEntries.filter {
-                    val d = it.second.toLocalDate()
-                    !d.isBefore(customStartDate) && !d.isAfter(customEndDate)
-                }
-            }
-        }
+        filterEvolutionEntries(parsedEntries, timeFilter, customStartDate, customEndDate, zone)
     }
 
     val activeEntries = remember(filtered) { filtered.map { it.first } }
     val latestRecorded = remember(filtered) { filtered.lastOrNull() }
     val moodEmojiByScore = remember(moods) { moods.associate { it.score to it.emoji } }
 
-    val chartPoints = remember(filtered, chartGrouping, zone) {
-        if (filtered.isEmpty()) {
-            emptyList()
-        } else when (chartGrouping) {
-            ChartGrouping.LATEST -> {
-                val today = LocalDate.now(zone)
-                filtered.takeLast(14).map { (entry, zdt) ->
-                    val label = if (zdt.toLocalDate() == today) {
-                        zdt.format(timeOnlyFormatter)
-                    } else {
-                        zdt.format(dateTimeShortFormatter)
-                    }
-                    ChartPoint(label = label, value = entry.score.toFloat())
-                }
-            }
-            ChartGrouping.DAY -> {
-                filtered.groupBy { it.second.toLocalDate() }
-                    .toSortedMap()
-                    .map { (date, list) ->
-                        ChartPoint(
-                            label = date.format(dateShortFormatter),
-                            value = list.map { it.first.score }.average().toFloat()
-                        )
-                    }
-            }
-            ChartGrouping.WEEK -> {
-                val wf = WeekFields.ISO
-                filtered.groupBy {
-                    val d = it.second.toLocalDate()
-                    d.get(wf.weekBasedYear()) * 100 + d.get(wf.weekOfWeekBasedYear())
-                }.toSortedMap().map { (yw, list) ->
-                    val year = yw / 100
-                    val week = yw % 100
-                    ChartPoint(
-                        label = "W$week $year",
-                        value = list.map { it.first.score }.average().toFloat()
-                    )
-                }
-            }
-        }
+    val chartPoints = remember(filtered, chartGrouping, moodEmojiByScore, zone) {
+        buildEvolutionChartPoints(filtered, chartGrouping, moodEmojiByScore, zone)
     }
+    var selectedEvolutionIndex by remember(chartPoints) { mutableStateOf<Int?>(null) }
 
     val avgScore = remember(activeEntries) {
         if (activeEntries.isEmpty()) null else activeEntries.map { it.score }.average()
@@ -233,12 +167,12 @@ fun DashboardScreen(
     }
 
     val filterLabel = when (timeFilter) {
-        TimeFilter.ALL -> stringResource(R.string.opt_all_time)
-        TimeFilter.TODAY -> stringResource(R.string.opt_today)
-        TimeFilter.THIS_WEEK -> stringResource(R.string.opt_this_week)
-        TimeFilter.THIS_MONTH -> stringResource(R.string.opt_this_month)
-        TimeFilter.LAST_30 -> stringResource(R.string.opt_last_30)
-        TimeFilter.CUSTOM -> stringResource(R.string.opt_custom_range)
+        EvolutionTimeFilter.ALL -> stringResource(R.string.opt_all_time)
+        EvolutionTimeFilter.TODAY -> stringResource(R.string.opt_today)
+        EvolutionTimeFilter.THIS_WEEK -> stringResource(R.string.opt_this_week)
+        EvolutionTimeFilter.THIS_MONTH -> stringResource(R.string.opt_this_month)
+        EvolutionTimeFilter.LAST_30 -> stringResource(R.string.opt_last_30)
+        EvolutionTimeFilter.CUSTOM -> stringResource(R.string.opt_custom_range)
     }
 
     val isFrenchSummary = stringResource(R.string.summary_locale) == "fr"
@@ -371,23 +305,23 @@ fun DashboardScreen(
                             onDismissRequest = { filterMenuExpanded = false }
                         ) {
                             listOf(
-                                TimeFilter.TODAY to R.string.opt_today,
-                                TimeFilter.THIS_WEEK to R.string.opt_this_week,
-                                TimeFilter.THIS_MONTH to R.string.opt_this_month,
-                                TimeFilter.LAST_30 to R.string.opt_last_30,
-                                TimeFilter.ALL to R.string.opt_all_time,
-                                TimeFilter.CUSTOM to R.string.opt_custom_range
+                                EvolutionTimeFilter.TODAY to R.string.opt_today,
+                                EvolutionTimeFilter.THIS_WEEK to R.string.opt_this_week,
+                                EvolutionTimeFilter.THIS_MONTH to R.string.opt_this_month,
+                                EvolutionTimeFilter.LAST_30 to R.string.opt_last_30,
+                                EvolutionTimeFilter.ALL to R.string.opt_all_time,
+                                EvolutionTimeFilter.CUSTOM to R.string.opt_custom_range
                             ).forEach { (tf, labelRes) ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(labelRes)) },
-                                    onClick = { timeFilter = tf; filterMenuExpanded = false }
+                                    onClick = { onTimeFilterChange(tf); filterMenuExpanded = false }
                                 )
                             }
                         }
                     }
                 }
 
-                if (timeFilter == TimeFilter.CUSTOM) {
+                if (timeFilter == EvolutionTimeFilter.CUSTOM) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -457,22 +391,46 @@ fun DashboardScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            ChartGrouping.LATEST to R.string.evo_latest,
-                            ChartGrouping.DAY to R.string.by_day,
-                            ChartGrouping.WEEK to R.string.by_week
-                        ).forEach { (grouping, labelRes) ->
-                            FilterChip(
-                                selected = chartGrouping == grouping,
-                                onClick = { chartGrouping = grouping },
-                                label = { Text(stringResource(labelRes), fontSize = 11.sp) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                EvolutionChartGrouping.LATEST to R.string.evo_latest,
+                                EvolutionChartGrouping.DAY to R.string.by_day,
+                                EvolutionChartGrouping.WEEK to R.string.by_week
+                            ).forEach { (grouping, labelRes) ->
+                                FilterChip(
+                                    selected = chartGrouping == grouping,
+                                    onClick = { onChartGroupingChange(grouping) },
+                                    label = { Text(stringResource(labelRes), fontSize = 11.sp, maxLines = 1) }
+                                )
+                            }
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = onOpenEvolutionFullscreen,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("evolution_fullscreen_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Fullscreen,
+                                contentDescription = stringResource(R.string.evo_fullscreen_open)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (chartPoints.isEmpty()) {
                     Text(
@@ -486,25 +444,51 @@ fun DashboardScreen(
                         lineColor = MaterialTheme.colorScheme.primary,
                         gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        selectedIndex = selectedEvolutionIndex,
+                        onPointSelected = { selectedEvolutionIndex = it },
+                        autoScrollKey = Triple(timeFilter, chartGrouping, chartPoints.lastOrNull()?.detailText),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(176.dp)
+                            .height(196.dp)
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 24.dp, end = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val shownLabels = remember(chartPoints) {
-                            if (chartPoints.size <= 4) chartPoints
-                            else listOf(chartPoints.first(), chartPoints[chartPoints.size / 2], chartPoints.last())
-                        }
-                        shownLabels.forEach { pt ->
+                    val selectedPoint = selectedEvolutionIndex?.let { chartPoints.getOrNull(it) }
+                    if (selectedPoint != null || chartPoints.size > 4) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (selectedPoint != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = selectedPoint.detailText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "← → ${stringResource(R.string.evo_scroll_hint)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = pt.label,
+                                text = stringResource(R.string.evo_points_count, chartPoints.size),
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1224,9 +1208,9 @@ fun DashboardScreen(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        customStartDate = picked
+                        onCustomStartDateChange(picked)
                         if (picked.isAfter(customEndDate)) {
-                            customEndDate = picked
+                            onCustomEndDateChange(picked)
                         }
                     }
                     showStartPicker = false
@@ -1248,9 +1232,9 @@ fun DashboardScreen(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        customEndDate = picked
+                        onCustomEndDateChange(picked)
                         if (picked.isBefore(customStartDate)) {
-                            customStartDate = picked
+                            onCustomStartDateChange(picked)
                         }
                     }
                     showEndPicker = false

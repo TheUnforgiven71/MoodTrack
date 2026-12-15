@@ -103,6 +103,7 @@ class MoodNotificationWorker(
 
             val notification = NotificationCompat.Builder(localizedCtx, MoodTrackApp.REMINDER_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_mood)
+                .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))

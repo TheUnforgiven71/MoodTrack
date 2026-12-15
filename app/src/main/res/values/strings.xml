@@ -12,7 +12,7 @@
     <string name="custom_date_label">Select a past date and time:</string>
     <string name="pick_time">Pick Time</string>
     <string name="section_note">Personal Note (optional)</string>
-    <string name="note_placeholder">Write a short note about this moment...</string>
+    <string name="note_placeholder">Write a short note about this moment…</string>
     <string name="btn_save">Save My Mood</string>
 
     <string name="filter_period">Filter Timeframe</string>
@@ -27,10 +27,14 @@
 
     <string name="chart_evolution">Evolution</string>
     <string name="score_over_10">Score out of 10</string>
-    <string name="evo_latest">Latest</string>
+    <string name="evo_latest">Entries</string>
     <string name="by_day">By Day</string>
     <string name="by_week">By Week</string>
     <string name="latest_recorded">Latest: %1$s</string>
+    <string name="evo_fullscreen_open">Open Evolution chart in landscape fullscreen</string>
+    <string name="evo_fullscreen_close">Return to classic view</string>
+    <string name="evo_scroll_hint">Swipe left/right to browse all data</string>
+    <string name="evo_points_count">%1$d pts</string>
     <string name="metric_average">Average</string>
     <string name="overall_level">Overall level out of 10</string>
     <string name="metric_top_place">Top Location</string>
@@ -38,10 +42,10 @@
     <string name="streak_title">Streak &amp; Regularity</string>
     <string name="days_in_a_row">day(s) in a row</string>
     <string name="chart_distribution">Mood Distribution</string>
-    <string name="dist_top">Top (8-10)</string>
-    <string name="dist_pos">Positive (6-7)</string>
-    <string name="dist_neu">Neutral (4-5)</string>
-    <string name="dist_diff">Difficult (1-3)</string>
+    <string name="dist_top">Top (8–10)</string>
+    <string name="dist_pos">Positive (6–7)</string>
+    <string name="dist_neu">Neutral (4–5)</string>
+    <string name="dist_diff">Difficult (1–3)</string>
     <string name="weekday_analysis">Mood by Day of the Week</string>
     <string name="weekday_mon">Monday</string>
     <string name="weekday_tue">Tuesday</string>
@@ -277,7 +281,7 @@
     <string name="guide_pill_label">Guide</string>
     <string name="guide_button_desc">App guide and privacy</string>
     <string name="guide_dialog_title">How to use MoodTrack</string>
-    <string name="guide_dialog_subtitle">Everything runs 100% offline on your device.</string>
+    <string name="guide_dialog_subtitle" formatted="false">Everything runs 100% offline on your device.</string>
     <string name="guide_log_title">1. Log (Daily Check-in &amp; Past Events)</string>
     <string name="guide_log_body">Pick your 1–10 mood, tag where you are, who you are with, and what you are doing, then add an optional note. Tap Now to switch to a past date and time anytime.</string>
     <string name="guide_stats_title">2. Stats (Charts, Insights &amp; Predictions)</string>

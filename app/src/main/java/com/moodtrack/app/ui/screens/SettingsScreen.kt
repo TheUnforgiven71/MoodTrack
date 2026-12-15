@@ -1,16 +1,12 @@
 package com.moodtrack.app.ui.screens
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -76,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -90,14 +87,19 @@ import com.moodtrack.app.data.MoodEntry
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
+import com.moodtrack.app.ui.components.settings.BackupDocumentCreateRequest
+import com.moodtrack.app.ui.components.settings.BackupDocumentOpenRequest
+import com.moodtrack.app.ui.components.settings.CreateBackupDocumentContract
 import com.moodtrack.app.ui.components.settings.CustomChoicesCard
 import com.moodtrack.app.ui.components.settings.OfflineUpdateInfoDialog
+import com.moodtrack.app.ui.components.settings.OpenBackupDocumentContract
 import com.moodtrack.app.ui.components.settings.ReminderTimePickerDialog
 import com.moodtrack.app.ui.components.settings.ResetDataConfirmationDialog
+import com.moodtrack.app.ui.components.settings.hasAnyData
+import com.moodtrack.app.ui.components.settings.readBackupPayloadFromUri
+import com.moodtrack.app.ui.components.settings.writeTextToUri
 import com.moodtrack.app.ui.theme.JetBrainsMonoFamily
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -539,7 +541,7 @@ fun SettingsScreen(
                             )
                             TextButton(onClick = {
                                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                    data = Uri.parse("package:${context.packageName}")
+                                    data = "package:${context.packageName}".toUri()
                                 }
                                 runCatching { context.startActivity(intent) }
                             }) {
@@ -923,7 +925,7 @@ fun SettingsScreen(
                     onClick = {
                         val intent = Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/TheUnforgiven71/MoodTrack")
+                            "https://github.com/TheUnforgiven71/MoodTrack".toUri()
                         )
                         runCatching { context.startActivity(intent) }
                     },
@@ -993,95 +995,5 @@ private fun NotificationTestButton(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(label)
-    }
-}
-
-private suspend fun writeTextToUri(
-    context: Context,
-    uri: Uri,
-    buildContent: () -> String
-): Boolean = withContext(Dispatchers.IO) {
-    runCatching {
-        val text = buildContent()
-        val stream = context.contentResolver.openOutputStream(uri)
-            ?: error("Unable to open output stream")
-        stream.use { out ->
-            out.write(text.toByteArray(Charsets.UTF_8))
-        }
-    }.isSuccess
-}
-
-private suspend fun readBackupPayloadFromUri(
-    context: Context,
-    uri: Uri
-): MoodBackupPayload? = withContext(Dispatchers.IO) {
-    val content = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
-        }
-    }.getOrNull()
-
-    val trimmedContent = content?.trimStart().orEmpty()
-    if (trimmedContent.isEmpty()) return@withContext null
-
-    runCatching {
-        when {
-            trimmedContent.startsWith("{") ->
-                AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(trimmedContent)
-            trimmedContent.startsWith("[") ->
-                MoodBackupPayload(entries = AutoBackupManager.backupJson.decodeFromString<List<MoodEntry>>(trimmedContent))
-            else -> AutoBackupManager.parseCsvBackupPayload(trimmedContent)
-        }
-    }.getOrNull()
-}
-
-private fun MoodBackupPayload.hasAnyData(): Boolean =
-    entries.isNotEmpty() ||
-        moods.isNotEmpty() ||
-        places.isNotEmpty() ||
-        people.isNotEmpty() ||
-        activities.isNotEmpty() ||
-        reminderTimes.isNotEmpty()
-
-private data class BackupDocumentCreateRequest(
-    val fileName: String,
-    val mimeType: String,
-    val initialUri: Uri?
-)
-
-private data class BackupDocumentOpenRequest(
-    val mimeTypes: List<String>,
-    val initialUri: Uri?
-)
-
-private class CreateBackupDocumentContract :
-    ActivityResultContract<BackupDocumentCreateRequest, Uri?>() {
-    override fun createIntent(context: Context, input: BackupDocumentCreateRequest): Intent {
-        return Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = input.mimeType
-            putExtra(Intent.EXTRA_TITLE, input.fileName)
-            input.initialUri?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        }
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
-        return intent.takeIf { resultCode == Activity.RESULT_OK }?.data
-    }
-}
-
-private class OpenBackupDocumentContract :
-    ActivityResultContract<BackupDocumentOpenRequest, Uri?>() {
-    override fun createIntent(context: Context, input: BackupDocumentOpenRequest): Intent {
-        return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, input.mimeTypes.toTypedArray())
-            input.initialUri?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        }
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
-        return intent.takeIf { resultCode == Activity.RESULT_OK }?.data
     }
 }

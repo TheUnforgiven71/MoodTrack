@@ -5,8 +5,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import androidx.work.WorkManager
 import com.moodtrack.app.data.PreferencesManager
 import java.util.Calendar
@@ -73,7 +73,7 @@ object NotificationScheduler {
     ): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_REMINDER_ALARM
-            data = Uri.parse("moodtrack://reminder/$hourOfDay/$minute")
+            data = "moodtrack://reminder/$hourOfDay/$minute".toUri()
             putExtra(EXTRA_HOUR, hourOfDay)
             putExtra(EXTRA_MINUTE, minute)
         }
@@ -87,7 +87,7 @@ object NotificationScheduler {
     ): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_STREAK_RISK_ALARM
-            data = Uri.parse("moodtrack://streak-risk")
+            data = "moodtrack://streak-risk".toUri()
             putExtra(EXTRA_IS_STREAK_RISK, true)
         }
         return PendingIntent.getBroadcast(context, STREAK_ALARM_REQUEST_CODE, intent, flags)
@@ -99,7 +99,7 @@ object NotificationScheduler {
     ): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_WEEKLY_BACKUP_ALARM
-            data = Uri.parse("moodtrack://weekly-backup")
+            data = "moodtrack://weekly-backup".toUri()
             putExtra(EXTRA_IS_WEEKLY_BACKUP, true)
         }
         return PendingIntent.getBroadcast(context, WEEKLY_BACKUP_ALARM_REQUEST_CODE, intent, flags)

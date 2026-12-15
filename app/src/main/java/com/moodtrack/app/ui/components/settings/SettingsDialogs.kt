@@ -1,8 +1,8 @@
 package com.moodtrack.app.ui.components.settings
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -217,7 +217,7 @@ fun OfflineUpdateInfoDialog(
                     onDismiss()
                     val intent = Intent(
                         Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/TheUnforgiven71/MoodTrack/releases/latest")
+                        "https://github.com/TheUnforgiven71/MoodTrack/releases/latest".toUri()
                     )
                     runCatching { context.startActivity(intent) }
                 }
