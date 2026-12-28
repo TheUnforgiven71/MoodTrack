@@ -40,5 +40,15 @@ data class MoodBackupPayload(
     val places: List<CustomTagItem> = emptyList(),
     val people: List<CustomTagItem> = emptyList(),
     val activities: List<CustomTagItem> = emptyList(),
-    val reminderTimes: List<String> = emptyList()
+    val reminderTimes: List<String> = emptyList(),
+    val themeMode: String? = null,
+    val languageMode: String? = null,
+    val accentPalette: String? = null,
+    val customAccentArgb: Int? = null,
+    val hapticsEnabled: Boolean? = null,
+    val remindersEnabled: Boolean? = null,
+    val streakAlertsEnabled: Boolean? = null,
+    val weeklyBackupAlertsEnabled: Boolean? = null,
+    val autoBackupEnabled: Boolean? = null,
+    val streakGoalDays: Int? = null
 )

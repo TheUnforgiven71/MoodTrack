@@ -3,6 +3,7 @@ package com.moodtrack.app.data
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -14,9 +15,22 @@ enum class MoodSummaryTone {
     NEUTRAL
 }
 
+data class MoodSummaryMetrics(
+    val entryCount7d: Int,
+    val activeDays7d: Int,
+    val avg7d: Double,
+    val prevAvg7d: Double?,
+    val deltaVsPrev7d: Double?,
+    val bestScore7d: Int,
+    val bestDayLabel7d: String,
+    val lowScore7d: Int,
+    val topContext7d: String?
+)
+
 data class MoodSummaryResult(
     val sentence: String,
-    val tone: MoodSummaryTone
+    val tone: MoodSummaryTone,
+    val metrics: MoodSummaryMetrics? = null
 )
 
 private enum class TagKind {
@@ -57,6 +71,73 @@ object MoodSummaryGenerator {
         isFrench: Boolean,
         nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault()
+    ): MoodSummaryResult {
+        val base = generate7DaySummaryInternal(entries, isFrench, nowMillis, zone)
+        val metrics = compute7DayMetrics(entries, isFrench, nowMillis, zone)
+        return base.copy(metrics = metrics)
+    }
+
+    private fun compute7DayMetrics(
+        entries: List<MoodEntry>,
+        isFrench: Boolean,
+        nowMillis: Long,
+        zone: ZoneId
+    ): MoodSummaryMetrics? {
+        if (entries.isEmpty()) return null
+        val start7d = nowMillis - SEVEN_DAYS_MS
+        val start14d = nowMillis - FOURTEEN_DAYS_MS
+
+        val parsed = entries.mapNotNull { entry ->
+            runCatching {
+                val instant = Instant.parse(entry.date)
+                Triple(entry, instant.toEpochMilli(), instant.atZone(zone))
+            }.getOrNull()
+        }
+        val recent7d = parsed.filter { it.second in start7d..(nowMillis + 86_400_000L) }
+        if (recent7d.isEmpty()) return null
+
+        val prev7d = parsed.filter { it.second in start14d until start7d }
+        val avg7d = recent7d.map { it.first.score }.average()
+        val prevAvg7d = prev7d.takeIf { it.isNotEmpty() }?.map { it.first.score }?.average()
+        val delta = prevAvg7d?.let { avg7d - it }
+
+        val bestTriple = recent7d.maxByOrNull { it.first.score }!!
+        val lowScore = recent7d.minOf { it.first.score }
+        val locale = if (isFrench) Locale.FRENCH else Locale.ENGLISH
+        val bestDayLabel = bestTriple.third.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+            .replace(".", "")
+
+        val topContext = buildList {
+            recent7d.forEach { (e, _, _) ->
+                if (e.activity.isNotBlank()) add(e.activity.trim() to e.score)
+                if (e.people.isNotBlank()) add(e.people.trim() to e.score)
+                if (e.place.isNotBlank()) add(e.place.trim() to e.score)
+            }
+        }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.average() to list.size }
+            .maxWithOrNull(compareBy<Map.Entry<String, Pair<Double, Int>>> { it.value.first }.thenBy { it.value.second })
+            ?.key
+
+        val activeDays = recent7d.map { it.third.toLocalDate() }.distinct().size
+        return MoodSummaryMetrics(
+            entryCount7d = recent7d.size,
+            activeDays7d = activeDays,
+            avg7d = avg7d,
+            prevAvg7d = prevAvg7d,
+            deltaVsPrev7d = delta,
+            bestScore7d = bestTriple.first.score,
+            bestDayLabel7d = bestDayLabel,
+            lowScore7d = lowScore,
+            topContext7d = topContext
+        )
+    }
+
+    private fun generate7DaySummaryInternal(
+        entries: List<MoodEntry>,
+        isFrench: Boolean,
+        nowMillis: Long,
+        zone: ZoneId
     ): MoodSummaryResult {
         if (entries.isEmpty()) {
             return MoodSummaryResult(

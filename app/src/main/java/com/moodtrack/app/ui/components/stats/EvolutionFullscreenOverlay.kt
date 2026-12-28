@@ -110,6 +110,11 @@ fun filterEvolutionEntries(
     }
 }
 
+private val EVO_DATE_SHORT_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
+private val EVO_DATETIME_SHORT_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+private val EVO_TIME_ONLY_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val EVO_DATE_FULL_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
 fun buildEvolutionChartPoints(
     filtered: List<Pair<MoodEntry, ZonedDateTime>>,
     chartGrouping: EvolutionChartGrouping,
@@ -117,10 +122,10 @@ fun buildEvolutionChartPoints(
     zone: ZoneId
 ): List<ChartPoint> {
     if (filtered.isEmpty()) return emptyList()
-    val dateShortFormatter = DateTimeFormatter.ofPattern("dd/MM")
-    val dateTimeShortFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-    val timeOnlyFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    val dateFullFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+    val dateShortFormatter = EVO_DATE_SHORT_FORMATTER
+    val dateTimeShortFormatter = EVO_DATETIME_SHORT_FORMATTER
+    val timeOnlyFormatter = EVO_TIME_ONLY_FORMATTER
+    val dateFullFormatter = EVO_DATE_FULL_FORMATTER
 
     return when (chartGrouping) {
         EvolutionChartGrouping.LATEST -> {
@@ -214,8 +219,8 @@ fun EvolutionFullscreenOverlay(
     BackHandler(onBack = onDismiss)
 
     val zone = remember { ZoneId.systemDefault() }
-    val dateFullFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
-    val dateTimeShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm") }
+    val dateFullFormatter = EVO_DATE_FULL_FORMATTER
+    val dateTimeShortFormatter = EVO_DATETIME_SHORT_FORMATTER
     val moodEmojiByScore = remember(moods) { moods.associate { it.score to it.emoji } }
 
     val parsedEntries = remember(entries, zone) {
@@ -377,9 +382,9 @@ fun EvolutionFullscreenOverlay(
                             listOf(
                                 EvolutionTimeFilter.TODAY to R.string.opt_today,
                                 EvolutionTimeFilter.THIS_WEEK to R.string.opt_this_week,
-                                EvolutionTimeFilter.THIS_MONTH to R.string.opt_this_month,
-                                EvolutionTimeFilter.LAST_30 to R.string.opt_last_30,
                                 EvolutionTimeFilter.ALL to R.string.opt_all_time,
+                                EvolutionTimeFilter.LAST_30 to R.string.opt_last_30,
+                                EvolutionTimeFilter.THIS_MONTH to R.string.opt_this_month,
                                 EvolutionTimeFilter.CUSTOM to R.string.opt_custom_range
                             ).forEach { (tf, labelRes) ->
                                 DropdownMenuItem(

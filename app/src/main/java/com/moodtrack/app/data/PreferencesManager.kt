@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 object MoodTrackDefaults {
     enum class TagCategory { PLACE, PEOPLE, ACTIVITY }
@@ -181,6 +184,60 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString(KEY_LANGUAGE_MODE, LANG_SYSTEM) ?: LANG_SYSTEM
         set(value) = prefs.edit { putString(KEY_LANGUAGE_MODE, value) }
 
+    var accentPalette: String
+        get() = prefs.getString(KEY_ACCENT_PALETTE, ACCENT_VIOLET) ?: ACCENT_VIOLET
+        set(value) = prefs.edit { putString(KEY_ACCENT_PALETTE, value) }
+
+    var customAccentArgb: Int
+        get() = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, DEFAULT_CUSTOM_ACCENT_ARGB)
+        set(value) = prefs.edit { putInt(KEY_CUSTOM_ACCENT_ARGB, value) }
+
+    var hapticsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+        set(value) = prefs.edit { putBoolean(KEY_HAPTICS_ENABLED, value) }
+
+    val isPinLockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PIN_ENABLED, false) &&
+            !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() &&
+            !prefs.getString(KEY_PIN_SALT, null).isNullOrBlank()
+
+    fun setPinCode(pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val saltB64 = Base64.getEncoder().encodeToString(salt)
+        val hashB64 = hashPin(pin, salt)
+        prefs.edit {
+            putString(KEY_PIN_SALT, saltB64)
+            putString(KEY_PIN_HASH, hashB64)
+            putBoolean(KEY_PIN_ENABLED, true)
+        }
+    }
+
+    fun verifyPinCode(pin: String): Boolean {
+        val saltB64 = prefs.getString(KEY_PIN_SALT, null) ?: return false
+        val expectedHash = prefs.getString(KEY_PIN_HASH, null) ?: return false
+        val salt = runCatching { Base64.getDecoder().decode(saltB64) }.getOrNull() ?: return false
+        val actualHash = hashPin(pin, salt)
+        return MessageDigest.isEqual(
+            actualHash.toByteArray(Charsets.UTF_8),
+            expectedHash.toByteArray(Charsets.UTF_8)
+        )
+    }
+
+    fun clearPinCode() {
+        prefs.edit {
+            putBoolean(KEY_PIN_ENABLED, false)
+            remove(KEY_PIN_HASH)
+            remove(KEY_PIN_SALT)
+        }
+    }
+
+    private fun hashPin(pin: String, salt: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(salt)
+        val hashed = digest.digest(pin.toByteArray(Charsets.UTF_8))
+        return Base64.getEncoder().encodeToString(hashed)
+    }
+
     var remindersEnabled: Boolean
         get() = prefs.getBoolean(KEY_REMINDERS_ENABLED, true)
         set(value) = prefs.edit { putBoolean(KEY_REMINDERS_ENABLED, value) }
@@ -213,9 +270,13 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean(KEY_HAS_SEEN_TUTORIAL, false)
         set(value) = prefs.edit { putBoolean(KEY_HAS_SEEN_TUTORIAL, value) }
 
-    var hasSeededPreviewSampleV2: Boolean
-        get() = prefs.getBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V2, false)
-        set(value) = prefs.edit { putBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V2, value) }
+    var hasSeededPreviewSampleV4: Boolean
+        get() = prefs.getBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V4, false)
+        set(value) = prefs.edit { putBoolean(KEY_PREVIEW_SAMPLE_SEEDED_V4, value) }
+
+    var streakGoalDays: Int
+        get() = prefs.getInt(KEY_STREAK_GOAL_DAYS, DEFAULT_STREAK_GOAL_DAYS).coerceIn(1, 365)
+        set(value) = prefs.edit { putInt(KEY_STREAK_GOAL_DAYS, value.coerceIn(1, 365)) }
 
     fun markDataModified(timestampMillis: Long = System.currentTimeMillis()) {
         prefs.edit { putLong(KEY_LAST_DATA_MODIFIED_MILLIS, timestampMillis) }
@@ -326,6 +387,10 @@ class PreferencesManager(context: Context) {
         prefs.edit {
             putString(KEY_THEME_MODE, THEME_SYSTEM)
             putString(KEY_LANGUAGE_MODE, LANG_SYSTEM)
+            putString(KEY_ACCENT_PALETTE, ACCENT_VIOLET)
+            putInt(KEY_CUSTOM_ACCENT_ARGB, DEFAULT_CUSTOM_ACCENT_ARGB)
+            putBoolean(KEY_HAPTICS_ENABLED, true)
+            putInt(KEY_STREAK_GOAL_DAYS, DEFAULT_STREAK_GOAL_DAYS)
             putBoolean(KEY_REMINDERS_ENABLED, true)
             putBoolean(KEY_STREAK_ALERTS_ENABLED, true)
             putBoolean(KEY_WEEKLY_BACKUP_ALERTS_ENABLED, true)
@@ -361,7 +426,16 @@ class PreferencesManager(context: Context) {
         private const val KEY_CUSTOM_ACTIVITIES = "custom_activities_json"
         private const val KEY_MIGRATED_ACTIVITIES_V105 = "migrated_activities_v105"
         private const val KEY_HAS_SEEN_TUTORIAL = "has_seen_tutorial"
-        private const val KEY_PREVIEW_SAMPLE_SEEDED_V2 = "preview_sample_seeded_v2"
+        private const val KEY_PREVIEW_SAMPLE_SEEDED_V4 = "preview_sample_seeded_v4"
+        private const val KEY_STREAK_GOAL_DAYS = "streak_goal_days"
+        private const val KEY_ACCENT_PALETTE = "accent_palette"
+        private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
+        private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+        private const val KEY_PIN_ENABLED = "pin_lock_enabled"
+        private const val KEY_PIN_HASH = "pin_lock_hash"
+        private const val KEY_PIN_SALT = "pin_lock_salt"
+        const val DEFAULT_STREAK_GOAL_DAYS = 7
+        const val DEFAULT_CUSTOM_ACCENT_ARGB = 0xFF6750A4.toInt()
         private const val DEFAULT_REMINDERS = "09:00,20:00"
 
         const val THEME_SYSTEM = "system"
@@ -371,5 +445,23 @@ class PreferencesManager(context: Context) {
         const val LANG_SYSTEM = "system"
         const val LANG_FR = "fr"
         const val LANG_EN = "en"
+
+        const val ACCENT_SYSTEM = "system"
+        const val ACCENT_VIOLET = "violet"
+        const val ACCENT_LAVENDER = "lavender"
+        const val ACCENT_INDIGO = "indigo"
+        const val ACCENT_OCEAN = "ocean"
+        const val ACCENT_SKY = "sky"
+        const val ACCENT_TEAL = "teal"
+        const val ACCENT_MINT = "mint"
+        const val ACCENT_EMERALD = "emerald"
+        const val ACCENT_LIME = "lime"
+        const val ACCENT_AMBER = "amber"
+        const val ACCENT_PEACH = "peach"
+        const val ACCENT_CORAL = "coral"
+        const val ACCENT_ROSE = "rose"
+        const val ACCENT_MAGENTA = "magenta"
+        const val ACCENT_SLATE = "slate"
+        const val ACCENT_CUSTOM = "custom"
     }
 }

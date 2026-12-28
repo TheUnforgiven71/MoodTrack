@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#DFD2FF</color>
+    <color name="ic_launcher_bg_lavender">#E6DDFF</color>
+    <color name="ic_launcher_bg_indigo">#D8DEFF</color>
+    <color name="ic_launcher_bg_ocean">#CFEAFF</color>
+    <color name="ic_launcher_bg_sky">#D3F0FF</color>
+    <color name="ic_launcher_bg_teal">#C8F3EC</color>
+    <color name="ic_launcher_bg_mint">#CFF5E7</color>
+    <color name="ic_launcher_bg_emerald">#C9F3DE</color>
+    <color name="ic_launcher_bg_lime">#E3F5C3</color>
+    <color name="ic_launcher_bg_amber">#FDEBC0</color>
+    <color name="ic_launcher_bg_peach">#FFE6D5</color>
+    <color name="ic_launcher_bg_coral">#FFE0CC</color>
+    <color name="ic_launcher_bg_rose">#FFD8E0</color>
+    <color name="ic_launcher_bg_magenta">#F8D7F4</color>
+    <color name="ic_launcher_bg_slate">#DCE3EC</color>
     <color name="notification_accent">#6750A4</color>
     <color name="splash_bg">#FEF7FF</color>
 </resources>

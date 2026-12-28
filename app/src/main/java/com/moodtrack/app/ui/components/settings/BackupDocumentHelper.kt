@@ -100,4 +100,14 @@ internal fun MoodBackupPayload.hasAnyData(): Boolean =
         places.isNotEmpty() ||
         people.isNotEmpty() ||
         activities.isNotEmpty() ||
-        reminderTimes.isNotEmpty()
+        reminderTimes.isNotEmpty() ||
+        themeMode != null ||
+        languageMode != null ||
+        accentPalette != null ||
+        customAccentArgb != null ||
+        hapticsEnabled != null ||
+        remindersEnabled != null ||
+        streakAlertsEnabled != null ||
+        weeklyBackupAlertsEnabled != null ||
+        autoBackupEnabled != null ||
+        streakGoalDays != null

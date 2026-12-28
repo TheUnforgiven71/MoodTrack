@@ -96,10 +96,13 @@ fun CustomChoicesCard(
                         trailingIcon = if (moods.size > 3) {
                             {
                                 IconButton(
-                                    onClick = { onUpdateMoods(moods.filterIndexed { i, _ -> i != idx }) },
-                                    modifier = Modifier.size(16.dp)
+                                    onClick = { onUpdateMoods(moods.filterIndexed { i, _ -> i != idx }) }
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.remove_item_desc, mood.label),
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         } else null
@@ -156,7 +159,7 @@ fun CustomChoicesCard(
                         newMoodLabel = ""
                     }
                 }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_reminder))
                 }
             }
 
@@ -264,10 +267,13 @@ private fun CustomTagEditorSection(
                     trailingIcon = if (items.size > 1) {
                         {
                             IconButton(
-                                onClick = { onRemove(idx) },
-                                modifier = Modifier.size(16.dp)
+                                onClick = { onRemove(idx) }
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.remove_item_desc, item.label),
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     } else null

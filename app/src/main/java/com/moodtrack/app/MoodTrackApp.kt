@@ -9,9 +9,9 @@ import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.moodtrack.app.data.AutoBackupManager
-import com.moodtrack.app.data.MoodBackupPayload
 import com.moodtrack.app.data.MoodDatabase
 import com.moodtrack.app.data.PreferencesManager
+import com.moodtrack.app.debug.PreviewSampleSeeder
 import com.moodtrack.app.notifications.NotificationScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +78,7 @@ class MoodTrackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val prefs = PreferencesManager(this)
+        PreviewSampleSeeder.applyDebugPreferences(prefs)
         applyLocalePreference(prefs.languageMode)
         createNotificationChannels(this)
 
@@ -93,23 +94,8 @@ class MoodTrackApp : Application() {
         applicationScope.launch {
             try {
                 database.openHelper.writableDatabase
-                var count = database.moodDao().getTotalEntriesCount()
-                if (BuildConfig.DEBUG && (!prefs.hasSeededPreviewSampleV2 || count == 0)) {
-                    val sampleJson = runCatching {
-                        assets.open("preview_sample_50.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    }.getOrNull()
-                    if (!sampleJson.isNullOrBlank()) {
-                        val payload = runCatching {
-                            AutoBackupManager.backupJson.decodeFromString<MoodBackupPayload>(sampleJson)
-                        }.getOrNull()
-                        if (payload != null && payload.entries.isNotEmpty()) {
-                            database.moodDao().insertAll(payload.entries)
-                            prefs.markDataModified()
-                            count = database.moodDao().getTotalEntriesCount()
-                            prefs.hasSeededPreviewSampleV2 = true
-                        }
-                    }
-                }
+                PreviewSampleSeeder.seedIfNeeded(database.moodDao(), prefs)
+                val count = database.moodDao().getTotalEntriesCount()
                 if (count > 0 && prefs.lastEntryMillis == 0L) {
                     val latest = database.moodDao().getAllEntryDatesDesc()
                         .mapNotNull { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +30,9 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,14 +65,28 @@ private val GUIDE_SECTIONS = listOf(
     R.string.guide_settings_title to R.string.guide_settings_body
 )
 
+internal val STREAK_GOAL_PRESETS = listOf(7, 14, 30, 60, 90)
+
+fun nextStreakGoal(currentStreak: Int): Int {
+    STREAK_GOAL_PRESETS.firstOrNull { it > currentStreak }?.let { return it }
+    return (((currentStreak / 30) + 1) * 30).coerceAtMost(365)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StreakSummaryDialog(
     streakSummary: StreakSummary,
+    streakGoalDays: Int,
+    onStreakGoalChange: (Int) -> Unit,
     isFrench: Boolean,
     onLogNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val unit = if (isFrench) "j" else "d"
+    val safeGoal = streakGoalDays.coerceAtLeast(1)
+    val progressFraction = (streakSummary.currentStreak.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val remainingDays = (safeGoal - streakSummary.currentStreak).coerceAtLeast(0)
+    val goalReached = streakSummary.currentStreak >= safeGoal
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -185,6 +204,76 @@ fun StreakSummaryDialog(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.streak_goal_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.streak_goal_progress,
+                                    streakSummary.currentStreak,
+                                    safeGoal,
+                                    unit
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (goalReached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { progressFraction },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        Text(
+                            text = if (goalReached) {
+                                stringResource(R.string.streak_goal_reached)
+                            } else {
+                                stringResource(R.string.streak_goal_remaining, remainingDays, unit)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (goalReached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.streak_goal_pick),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            STREAK_GOAL_PRESETS.forEach { preset ->
+                                FilterChip(
+                                    selected = safeGoal == preset,
+                                    onClick = { onStreakGoalChange(preset) },
+                                    label = { Text("$preset$unit", style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.testTag("streak_goal_chip_$preset")
+                                )
+                            }
+                        }
                     }
                 }
 

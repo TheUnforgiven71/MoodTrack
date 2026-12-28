@@ -102,7 +102,17 @@ object AutoBackupManager {
         places: List<CustomTagItem>,
         people: List<CustomTagItem>,
         activities: List<CustomTagItem>,
-        reminderTimes: List<String>
+        reminderTimes: List<String>,
+        themeMode: String? = null,
+        languageMode: String? = null,
+        accentPalette: String? = null,
+        customAccentArgb: Int? = null,
+        hapticsEnabled: Boolean? = null,
+        remindersEnabled: Boolean? = null,
+        streakAlertsEnabled: Boolean? = null,
+        weeklyBackupAlertsEnabled: Boolean? = null,
+        autoBackupEnabled: Boolean? = null,
+        streakGoalDays: Int? = null
     ): String {
         val payload = MoodBackupPayload(
             version = versionName,
@@ -112,7 +122,17 @@ object AutoBackupManager {
             places = places,
             people = people,
             activities = activities,
-            reminderTimes = reminderTimes
+            reminderTimes = reminderTimes,
+            themeMode = themeMode,
+            languageMode = languageMode,
+            accentPalette = accentPalette,
+            customAccentArgb = customAccentArgb,
+            hapticsEnabled = hapticsEnabled,
+            remindersEnabled = remindersEnabled,
+            streakAlertsEnabled = streakAlertsEnabled,
+            weeklyBackupAlertsEnabled = weeklyBackupAlertsEnabled,
+            autoBackupEnabled = autoBackupEnabled,
+            streakGoalDays = streakGoalDays
         )
         return backupJson.encodeToString(payload)
     }
@@ -314,7 +334,17 @@ object AutoBackupManager {
                 places = prefs.getPlaces(isFrench),
                 people = prefs.getPeople(isFrench),
                 activities = prefs.getActivities(isFrench),
-                reminderTimes = prefs.reminderTimes
+                reminderTimes = prefs.reminderTimes,
+                themeMode = prefs.themeMode,
+                languageMode = prefs.languageMode,
+                accentPalette = prefs.accentPalette,
+                customAccentArgb = prefs.customAccentArgb,
+                hapticsEnabled = prefs.hapticsEnabled,
+                remindersEnabled = prefs.remindersEnabled,
+                streakAlertsEnabled = prefs.streakAlertsEnabled,
+                weeklyBackupAlertsEnabled = prefs.weeklyBackupAlertsEnabled,
+                autoBackupEnabled = prefs.autoBackupEnabled,
+                streakGoalDays = prefs.streakGoalDays
             )
             val csvContent = buildHistoryCsv(localizedEntries)
             val today = LocalDate.now()

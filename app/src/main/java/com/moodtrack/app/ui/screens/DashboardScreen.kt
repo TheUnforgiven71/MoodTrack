@@ -3,6 +3,7 @@ package com.moodtrack.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ExpandLess
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
+import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
@@ -65,6 +66,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,11 +80,11 @@ import com.moodtrack.app.data.CustomMoodItem
 import com.moodtrack.app.data.MoodEntry
 import com.moodtrack.app.data.MoodPredictionEngine
 import com.moodtrack.app.data.MoodSummaryGenerator
-import com.moodtrack.app.data.MoodSummaryTone
 import com.moodtrack.app.ui.components.MoodCalendarCard
 import com.moodtrack.app.ui.components.stats.CombinedContextsCorrelationSection
 import com.moodtrack.app.ui.components.stats.CorrelationSection
 import com.moodtrack.app.ui.components.stats.DailyActivityHeatmapCard
+import com.moodtrack.app.ui.components.stats.EnrichedWeeklySummaryCard
 import com.moodtrack.app.ui.components.stats.EvolutionChartGrouping
 import com.moodtrack.app.ui.components.stats.EvolutionLineChart
 import com.moodtrack.app.ui.components.stats.EvolutionTimeFilter
@@ -89,9 +92,13 @@ import com.moodtrack.app.ui.components.stats.HourlyBucket
 import com.moodtrack.app.ui.components.stats.MoodDonutChart
 import com.moodtrack.app.ui.components.stats.MoodPredictionsCard
 import com.moodtrack.app.ui.components.stats.MoodSpiderCard
+import com.moodtrack.app.ui.components.stats.MonthlySummaryCard
 import com.moodtrack.app.ui.components.stats.NotesCorrelationSection
+import com.moodtrack.app.ui.components.stats.PeriodDeltaBadge
+import com.moodtrack.app.ui.components.stats.StreakGoalCard
 import com.moodtrack.app.ui.components.stats.buildEvolutionChartPoints
 import com.moodtrack.app.ui.components.stats.computeCorrelations
+import com.moodtrack.app.ui.components.stats.computePeriodComparison
 import com.moodtrack.app.ui.components.stats.filterEvolutionEntries
 import java.time.Instant
 import java.time.LocalDate
@@ -101,8 +108,11 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val DASHBOARD_DATETIME_SHORT_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+private val DASHBOARD_DATE_FULL_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
 private enum class StatsDetailTab {
-    RADAR, BARS, CORRELATIONS, CALENDAR, PREDICTIONS
+    RADAR, BARS, CALENDAR, PREDICTIONS, MONTHLY, CORRELATIONS
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,8 +129,14 @@ fun DashboardScreen(
     chartGrouping: EvolutionChartGrouping,
     onChartGroupingChange: (EvolutionChartGrouping) -> Unit,
     onOpenEvolutionFullscreen: () -> Unit,
+    currentStreak: Int = 0,
+    streakGoalDays: Int = 7,
+    onOpenStreakDialog: () -> Unit = {},
+    hapticsEnabled: Boolean = true,
+    onOpenHistory: (HistoryFilterRequest) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var statsDetailTab by rememberSaveable { mutableStateOf(StatsDetailTab.RADAR) }
     var weightedMode by rememberSaveable { mutableStateOf(false) }
@@ -129,8 +145,8 @@ fun DashboardScreen(
     var showStartPicker by rememberSaveable { mutableStateOf(false) }
     var showEndPicker by rememberSaveable { mutableStateOf(false) }
 
-    val dateTimeShortFormatter = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm") }
-    val dateFullFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+    val dateTimeShortFormatter = DASHBOARD_DATETIME_SHORT_FORMATTER
+    val dateFullFormatter = DASHBOARD_DATE_FULL_FORMATTER
     val zone = remember { ZoneId.systemDefault() }
 
     val parsedEntries = remember(entries, zone) {
@@ -144,6 +160,10 @@ fun DashboardScreen(
 
     val filtered = remember(parsedEntries, timeFilter, customStartDate, customEndDate, zone) {
         filterEvolutionEntries(parsedEntries, timeFilter, customStartDate, customEndDate, zone)
+    }
+
+    val periodComparison = remember(parsedEntries, filtered, timeFilter, customStartDate, customEndDate, zone) {
+        computePeriodComparison(parsedEntries, filtered, timeFilter, customStartDate, customEndDate, zone)
     }
 
     val activeEntries = remember(filtered) { filtered.map { it.first } }
@@ -187,29 +207,6 @@ fun DashboardScreen(
         )
     }
 
-    val (summaryBg, summaryBorder, summaryAccent) = when (summary7d.tone) {
-        MoodSummaryTone.POSITIVE -> Triple(
-            Color(0xFF10B981).copy(alpha = 0.11f),
-            Color(0xFF10B981).copy(alpha = 0.30f),
-            Color(0xFF059669)
-        )
-        MoodSummaryTone.BALANCED -> Triple(
-            Color(0xFF3B82F6).copy(alpha = 0.11f),
-            Color(0xFF3B82F6).copy(alpha = 0.28f),
-            Color(0xFF2563EB)
-        )
-        MoodSummaryTone.CHALLENGING -> Triple(
-            Color(0xFFF59E0B).copy(alpha = 0.13f),
-            Color(0xFFF59E0B).copy(alpha = 0.32f),
-            Color(0xFFD97706)
-        )
-        MoodSummaryTone.NEUTRAL -> Triple(
-            MaterialTheme.colorScheme.surface,
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.primary
-        )
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -217,48 +214,12 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 0. Compact 7-Day Offline Pattern Summary Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = summaryBg),
-            border = BorderStroke(1.dp, summaryBorder)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = summaryAccent.copy(alpha = 0.16f),
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = summaryAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.summary_7d_title).uppercase(Locale.getDefault()),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = summaryAccent
-                    )
-                    Text(
-                        text = summary7d.sentence,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
+        // 0. Enriched 7-Day Offline Pattern Summary Card
+        EnrichedWeeklySummaryCard(
+            summary = summary7d,
+            isFrench = isFrenchSummary,
+            hapticsEnabled = hapticsEnabled
+        )
 
         // 1. Timeframe Filter Card
         Card(
@@ -307,9 +268,9 @@ fun DashboardScreen(
                             listOf(
                                 EvolutionTimeFilter.TODAY to R.string.opt_today,
                                 EvolutionTimeFilter.THIS_WEEK to R.string.opt_this_week,
-                                EvolutionTimeFilter.THIS_MONTH to R.string.opt_this_month,
-                                EvolutionTimeFilter.LAST_30 to R.string.opt_last_30,
                                 EvolutionTimeFilter.ALL to R.string.opt_all_time,
+                                EvolutionTimeFilter.LAST_30 to R.string.opt_last_30,
+                                EvolutionTimeFilter.THIS_MONTH to R.string.opt_this_month,
                                 EvolutionTimeFilter.CUSTOM to R.string.opt_custom_range
                             ).forEach { (tf, labelRes) ->
                                 DropdownMenuItem(
@@ -529,16 +490,24 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = stringResource(R.string.overall_level),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    PeriodDeltaBadge(comparison = periodComparison)
                 }
             }
 
+            val hasTopPlace = topPlace != "-"
             Card(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (hasTopPlace) {
+                            Modifier.clickable {
+                                if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenHistory(HistoryFilterRequest(place = topPlace))
+                            }
+                        } else Modifier
+                    )
+                    .testTag("stats_top_place_card"),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF10B981).copy(alpha = 0.14f))
             ) {
@@ -566,13 +535,22 @@ fun DashboardScreen(
                         maxLines = 1
                     )
                     Text(
-                        text = stringResource(R.string.most_frequent),
+                        text = stringResource(if (hasTopPlace) R.string.metric_tap_history else R.string.most_frequent),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+
+        // 3b. Streak Goal Progress Card
+        StreakGoalCard(
+            currentStreak = currentStreak,
+            streakGoalDays = streakGoalDays,
+            isFrench = isFrenchSummary,
+            periodComparison = periodComparison,
+            onClick = onOpenStreakDialog
+        )
 
         // 4. Sub-navigation Tabs
         val monLabel = stringResource(R.string.weekday_mon)
@@ -590,12 +568,23 @@ fun DashboardScreen(
         val barsTabLabel = stringResource(R.string.stats_tab_bars)
         val calendarTabLabel = stringResource(R.string.stats_tab_calendar)
         val predictionsTabLabel = stringResource(R.string.stats_tab_predictions)
-        val statsTabs = remember(radarTabLabel, barsTabLabel, calendarTabLabel, predictionsTabLabel) {
+        val monthlyTabLabel = stringResource(R.string.stats_tab_monthly)
+        val correlationsTabLabel = stringResource(R.string.correlations_title)
+        val statsTabs = remember(
+            radarTabLabel,
+            barsTabLabel,
+            calendarTabLabel,
+            predictionsTabLabel,
+            monthlyTabLabel,
+            correlationsTabLabel
+        ) {
             listOf(
                 Triple(StatsDetailTab.RADAR, Icons.Default.TrackChanges, radarTabLabel),
                 Triple(StatsDetailTab.BARS, Icons.Default.BarChart, barsTabLabel),
                 Triple(StatsDetailTab.CALENDAR, Icons.Default.CalendarMonth, calendarTabLabel),
-                Triple(StatsDetailTab.PREDICTIONS, Icons.AutoMirrored.Filled.TrendingDown, predictionsTabLabel)
+                Triple(StatsDetailTab.PREDICTIONS, Icons.AutoMirrored.Filled.TrendingDown, predictionsTabLabel),
+                Triple(StatsDetailTab.MONTHLY, Icons.Default.Summarize, monthlyTabLabel),
+                Triple(StatsDetailTab.CORRELATIONS, Icons.Default.Psychology, correlationsTabLabel)
             )
         }
 
@@ -618,13 +607,18 @@ fun DashboardScreen(
                         rowTabs.forEach { (tab, icon, label) ->
                             val isSelected = statsDetailTab == tab
                             Surface(
-                                onClick = { statsDetailTab = tab },
-                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    statsDetailTab = tab
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("stats_tab_${tab.name.lowercase()}"),
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -646,36 +640,6 @@ fun DashboardScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                val isCorr = statsDetailTab == StatsDetailTab.CORRELATIONS
-                Surface(
-                    onClick = { statsDetailTab = StatsDetailTab.CORRELATIONS },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isCorr) MaterialTheme.colorScheme.primary else Color.Transparent
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Psychology,
-                            contentDescription = null,
-                            tint = if (isCorr) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.correlations_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isCorr) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isCorr) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
             }
@@ -1182,7 +1146,22 @@ fun DashboardScreen(
             StatsDetailTab.CALENDAR -> {
                 MoodCalendarCard(
                     entries = entries,
-                    moods = moods
+                    moods = moods,
+                    onOpenDayInHistory = { date ->
+                        if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenHistory(HistoryFilterRequest(date = date))
+                    }
+                )
+            }
+            StatsDetailTab.MONTHLY -> {
+                MonthlySummaryCard(
+                    entries = entries,
+                    moods = moods,
+                    isFrench = isFrenchSummary,
+                    hapticsEnabled = hapticsEnabled,
+                    onOpenDateInHistory = { date ->
+                        onOpenHistory(HistoryFilterRequest(date = date))
+                    }
                 )
             }
             StatsDetailTab.PREDICTIONS -> {

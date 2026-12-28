@@ -2,7 +2,6 @@ package com.moodtrack.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +29,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,13 +53,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,14 +70,17 @@ import com.moodtrack.app.data.MoodTrackDefaults
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.NotificationScheduler
 import com.moodtrack.app.ui.components.AppGuideDialog
+import com.moodtrack.app.ui.components.MoodTrackAppIcon
 import com.moodtrack.app.ui.components.SpotlightTourOverlay
 import com.moodtrack.app.ui.components.StreakSummary
 import com.moodtrack.app.ui.components.StreakSummaryDialog
+import com.moodtrack.app.ui.components.nextStreakGoal
 import com.moodtrack.app.ui.components.stats.EvolutionChartGrouping
 import com.moodtrack.app.ui.components.stats.EvolutionFullscreenOverlay
 import com.moodtrack.app.ui.components.stats.EvolutionTimeFilter
 import com.moodtrack.app.ui.screens.DashboardScreen
 import com.moodtrack.app.ui.screens.EntryScreen
+import com.moodtrack.app.ui.screens.HistoryFilterRequest
 import com.moodtrack.app.ui.screens.HistoryScreen
 import com.moodtrack.app.ui.screens.PrivacyPolicyDialog
 import com.moodtrack.app.ui.screens.SettingsScreen
@@ -100,6 +103,18 @@ enum class MoodTrackTab {
 fun MoodTrackRootNavigation(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    accentPalette: String = PreferencesManager.ACCENT_VIOLET,
+    onAccentPaletteChange: (String) -> Unit = {},
+    customAccentArgb: Int = PreferencesManager.DEFAULT_CUSTOM_ACCENT_ARGB,
+    onCustomAccentChange: (Int) -> Unit = {},
+    onRestoreAccent: (String?, Int?) -> Unit = { palette, customArgb ->
+        if (customArgb != null) onCustomAccentChange(customArgb)
+        if (palette != null && palette != PreferencesManager.ACCENT_CUSTOM) {
+            onAccentPaletteChange(palette)
+        }
+    },
+    hapticsEnabled: Boolean = true,
+    onHapticsEnabledChange: (Boolean) -> Unit = {},
     languageMode: String,
     onLanguageModeChange: (String) -> Unit,
     onResetPreferences: () -> Unit,
@@ -164,6 +179,8 @@ fun MoodTrackRootNavigation(
     var tutorialStep by rememberSaveable { mutableStateOf<Int?>(null) }
     var resumeTourAfterGuide by rememberSaveable { mutableStateOf(false) }
     var pendingTutorialTrigger by rememberSaveable { mutableStateOf(!prefs.hasSeenTutorial) }
+    var streakGoalDays by rememberSaveable { mutableStateOf(prefs.streakGoalDays) }
+    var pendingHistoryFilter by remember { mutableStateOf<HistoryFilterRequest?>(null) }
 
     val localDateSaver = remember {
         Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
@@ -247,12 +264,24 @@ fun MoodTrackRootNavigation(
     }
 
     val savedMsg = stringResource(R.string.toast_saved)
+    val entryUpdatedMsg = stringResource(R.string.toast_entry_updated)
+    val entryDeletedMsg = stringResource(R.string.toast_entry_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
     val importedMsg = stringResource(R.string.toast_imported)
     val resetMsg = stringResource(R.string.toast_reset)
 
     val zone = remember { ZoneId.systemDefault() }
     val streakSummary = remember(entries, zone) { computeStreakSummary(entries, zone) }
     val currentStreak = streakSummary.currentStreak
+    LaunchedEffect(currentStreak) {
+        if (currentStreak >= streakGoalDays && streakGoalDays < 365) {
+            val nextGoal = nextStreakGoal(currentStreak)
+            if (nextGoal != streakGoalDays) {
+                streakGoalDays = nextGoal
+                prefs.streakGoalDays = nextGoal
+            }
+        }
+    }
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp
     val maxDialogHeight = (configuration.screenHeightDp * 0.55f).dp.coerceIn(180.dp, 400.dp)
@@ -260,6 +289,11 @@ fun MoodTrackRootNavigation(
     if (showStreakDialog) {
         StreakSummaryDialog(
             streakSummary = streakSummary,
+            streakGoalDays = streakGoalDays,
+            onStreakGoalChange = { newGoal ->
+                streakGoalDays = newGoal
+                prefs.streakGoalDays = newGoal
+            },
             isFrench = isFrench,
             onLogNow = {
                 showStreakDialog = false
@@ -305,12 +339,7 @@ fun MoodTrackRootNavigation(
                     ),
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(id = R.drawable.app_icon),
-                                contentDescription = stringResource(R.string.app_name),
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(34.dp)
-                            )
+                            MoodTrackAppIcon(size = 34.dp)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
@@ -336,6 +365,7 @@ fun MoodTrackRootNavigation(
                                 onClick = { showInfoGuideDialog = true },
                                 modifier = Modifier
                                     .padding(end = 12.dp)
+                                    .minimumInteractiveComponentSize()
                                     .onGloballyPositioned { coords ->
                                         val next = coords.boundsInRoot().translate(-rootTopLeft)
                                         if (next != infoPillBounds) infoPillBounds = next
@@ -378,7 +408,9 @@ fun MoodTrackRootNavigation(
                             }
                             Surface(
                                 onClick = { showStreakDialog = true },
-                                modifier = Modifier.padding(end = 12.dp),
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .minimumInteractiveComponentSize(),
                                 shape = RoundedCornerShape(50),
                                 color = Color(0xFFF59E0B).copy(alpha = 0.14f),
                                 border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f))
@@ -484,6 +516,14 @@ fun MoodTrackRootNavigation(
                     chartGrouping = statsChartGrouping,
                     onChartGroupingChange = { statsChartGrouping = it },
                     onOpenEvolutionFullscreen = { showEvolutionFullscreen = true },
+                    currentStreak = currentStreak,
+                    streakGoalDays = streakGoalDays,
+                    onOpenStreakDialog = { showStreakDialog = true },
+                    hapticsEnabled = hapticsEnabled,
+                    onOpenHistory = { request ->
+                        pendingHistoryFilter = request
+                        selectedTab = MoodTrackTab.HISTORY
+                    },
                     modifier = Modifier.padding(innerPadding)
                 )
                 MoodTrackTab.HISTORY -> HistoryScreen(
@@ -492,6 +532,19 @@ fun MoodTrackRootNavigation(
                     places = places,
                     peopleOptions = people,
                     activities = activities,
+                    filterRequest = pendingHistoryFilter,
+                    onFilterRequestConsumed = { pendingHistoryFilter = null },
+                    onUpdateEntry = { updated ->
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                dao.insertEntry(updated)
+                                prefs.markDataModified()
+                            }
+                            syncStreakRiskAlarm()
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(entryUpdatedMsg)
+                        }
+                    },
                     onDeleteEntry = { entry ->
                         coroutineScope.launch {
                             withContext(Dispatchers.IO) {
@@ -499,6 +552,19 @@ fun MoodTrackRootNavigation(
                                 prefs.markDataModified()
                             }
                             syncStreakRiskAlarm()
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val result = snackbarHostState.showSnackbar(
+                                message = entryDeletedMsg,
+                                actionLabel = undoLabel,
+                                duration = SnackbarDuration.Long
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                withContext(Dispatchers.IO) {
+                                    dao.insertEntry(entry)
+                                    prefs.markDataModified()
+                                }
+                                syncStreakRiskAlarm()
+                            }
                         }
                     },
                     modifier = Modifier.padding(innerPadding)
@@ -527,6 +593,12 @@ fun MoodTrackRootNavigation(
                     },
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
+                    accentPalette = accentPalette,
+                    onAccentPaletteChange = onAccentPaletteChange,
+                    customAccentArgb = customAccentArgb,
+                    onCustomAccentChange = onCustomAccentChange,
+                    hapticsEnabled = hapticsEnabled,
+                    onHapticsEnabledChange = onHapticsEnabledChange,
                     languageMode = languageMode,
                     onLanguageModeChange = onLanguageModeChange,
                     onImportBackup = { payload ->
@@ -570,6 +642,47 @@ fun MoodTrackRootNavigation(
                                 )
                                 activities = normalizedActivities
                                 prefs.saveActivities(normalizedActivities)
+                            }
+                            payload.themeMode?.takeIf {
+                                it == PreferencesManager.THEME_SYSTEM ||
+                                    it == PreferencesManager.THEME_LIGHT ||
+                                    it == PreferencesManager.THEME_DARK
+                            }?.let { onThemeModeChange(it) }
+                            val importedCustomArgb = payload.customAccentArgb
+                            val importedPalette = payload.accentPalette?.takeIf {
+                                it in setOf(
+                                    PreferencesManager.ACCENT_SYSTEM,
+                                    PreferencesManager.ACCENT_VIOLET,
+                                    PreferencesManager.ACCENT_LAVENDER,
+                                    PreferencesManager.ACCENT_INDIGO,
+                                    PreferencesManager.ACCENT_OCEAN,
+                                    PreferencesManager.ACCENT_SKY,
+                                    PreferencesManager.ACCENT_TEAL,
+                                    PreferencesManager.ACCENT_MINT,
+                                    PreferencesManager.ACCENT_EMERALD,
+                                    PreferencesManager.ACCENT_LIME,
+                                    PreferencesManager.ACCENT_AMBER,
+                                    PreferencesManager.ACCENT_PEACH,
+                                    PreferencesManager.ACCENT_CORAL,
+                                    PreferencesManager.ACCENT_ROSE,
+                                    PreferencesManager.ACCENT_MAGENTA,
+                                    PreferencesManager.ACCENT_SLATE,
+                                    PreferencesManager.ACCENT_CUSTOM
+                                )
+                            }
+                            if (importedCustomArgb != null || importedPalette != null) {
+                                onRestoreAccent(importedPalette, importedCustomArgb)
+                            }
+                            payload.hapticsEnabled?.let { onHapticsEnabledChange(it) }
+                            payload.languageMode?.takeIf {
+                                it == PreferencesManager.LANG_SYSTEM ||
+                                    it == PreferencesManager.LANG_FR ||
+                                    it == PreferencesManager.LANG_EN
+                            }?.let { onLanguageModeChange(it) }
+                            payload.streakGoalDays?.let { goal ->
+                                val clamped = goal.coerceIn(1, 365)
+                                streakGoalDays = clamped
+                                prefs.streakGoalDays = clamped
                             }
                             prefs.markDataModified()
                             syncStreakRiskAlarm()

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +84,8 @@ private data class CalendarDaySummary(
     val entries: List<CalendarDayEntryItem>
 )
 
+private val CALENDAR_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 private val CALENDAR_LEGEND_ITEMS = listOf(
     "8–10" to Color(0xFF10B981),
     "6–7" to Color(0xFF3B82F6),
@@ -104,6 +108,7 @@ private fun calendarScoreColor(score: Int): Color = when {
 fun MoodCalendarCard(
     entries: List<MoodEntry>,
     moods: List<CustomMoodItem>,
+    onOpenDayInHistory: ((LocalDate) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val zone = remember { ZoneId.systemDefault() }
@@ -115,7 +120,7 @@ fun MoodCalendarCard(
     val isFrench = stringResource(R.string.summary_locale) == "fr"
     val locale = remember(isFrench) { if (isFrench) Locale.FRENCH else Locale.ENGLISH }
     val isCurrentMonth = displayedMonth == currentMonth
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val timeFormatter = CALENDAR_TIME_FORMATTER
 
     val parsedEntries = remember(entries, zone) {
         entries.mapNotNull { entry ->
@@ -276,12 +281,11 @@ fun MoodCalendarCard(
                         onClick = {
                             selectedDate = null
                             displayedMonth = displayedMonth.minusMonths(1)
-                        },
-                        modifier = Modifier.size(34.dp)
+                        }
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.calendar_prev_month),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -300,8 +304,7 @@ fun MoodCalendarCard(
                                 onClick = {
                                     displayedMonth = currentMonth
                                     selectedDate = null
-                                },
-                                modifier = Modifier.height(28.dp)
+                                }
                             ) {
                                 Text(
                                     text = stringResource(R.string.opt_today),
@@ -319,12 +322,11 @@ fun MoodCalendarCard(
                                 displayedMonth = displayedMonth.plusMonths(1)
                             }
                         },
-                        enabled = !isCurrentMonth,
-                        modifier = Modifier.size(34.dp)
+                        enabled = !isCurrentMonth
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.calendar_next_month),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -545,19 +547,39 @@ fun MoodCalendarCard(
                                 }
                             }
                             IconButton(
-                                onClick = { selectedDate = null },
-                                modifier = Modifier.size(28.dp)
+                                onClick = { selectedDate = null }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    contentDescription = stringResource(R.string.btn_close),
+                                    modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                        if (onOpenDayInHistory != null) {
+                            TextButton(
+                                onClick = { onOpenDayInHistory(currentSelected) },
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .testTag("calendar_open_day_in_history_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.view_in_history),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
 
                         activeSummary.entries.forEach { item ->
                             val itemColor = calendarScoreColor(item.entry.score)
@@ -686,13 +708,12 @@ fun MoodCalendarCard(
                             )
                         }
                         IconButton(
-                            onClick = { selectedDate = null },
-                            modifier = Modifier.size(28.dp)
+                            onClick = { selectedDate = null }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                contentDescription = stringResource(R.string.btn_close),
+                                modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

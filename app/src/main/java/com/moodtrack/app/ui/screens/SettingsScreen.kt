@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -65,9 +65,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,12 +88,16 @@ import com.moodtrack.app.data.MoodEntry
 import com.moodtrack.app.data.PreferencesManager
 import com.moodtrack.app.notifications.MoodNotificationWorker
 import com.moodtrack.app.notifications.NotificationScheduler
+import com.moodtrack.app.ui.components.MoodTrackAppIcon
+import com.moodtrack.app.ui.components.settings.AccentColorCarousel
 import com.moodtrack.app.ui.components.settings.BackupDocumentCreateRequest
 import com.moodtrack.app.ui.components.settings.BackupDocumentOpenRequest
 import com.moodtrack.app.ui.components.settings.CreateBackupDocumentContract
 import com.moodtrack.app.ui.components.settings.CustomChoicesCard
 import com.moodtrack.app.ui.components.settings.OfflineUpdateInfoDialog
 import com.moodtrack.app.ui.components.settings.OpenBackupDocumentContract
+import com.moodtrack.app.ui.components.settings.PinCodeDialog
+import com.moodtrack.app.ui.components.settings.PinDialogMode
 import com.moodtrack.app.ui.components.settings.ReminderTimePickerDialog
 import com.moodtrack.app.ui.components.settings.ResetDataConfirmationDialog
 import com.moodtrack.app.ui.components.settings.hasAnyData
@@ -105,6 +110,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val AUTO_BACKUP_TIMESTAMP_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -120,6 +127,12 @@ fun SettingsScreen(
     onUpdateActivities: (List<CustomTagItem>) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    accentPalette: String = PreferencesManager.ACCENT_VIOLET,
+    onAccentPaletteChange: (String) -> Unit = {},
+    customAccentArgb: Int = PreferencesManager.DEFAULT_CUSTOM_ACCENT_ARGB,
+    onCustomAccentChange: (Int) -> Unit = {},
+    hapticsEnabled: Boolean = true,
+    onHapticsEnabledChange: (Boolean) -> Unit = {},
     languageMode: String,
     onLanguageModeChange: (String) -> Unit,
     onImportBackup: (MoodBackupPayload) -> Unit,
@@ -145,8 +158,13 @@ fun SettingsScreen(
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    var pinLockEnabled by remember { mutableStateOf(prefs.isPinLockEnabled) }
+    var pinDialogMode by remember { mutableStateOf<PinDialogMode?>(null) }
+    val haptics = LocalHapticFeedback.current
 
     val appVersionName: String = BuildConfig.VERSION_NAME
+    val pinEnabledMsg = stringResource(R.string.pin_enabled_toast)
+    val pinDisabledMsg = stringResource(R.string.pin_disabled_toast)
     val exportedMsg = stringResource(R.string.toast_exported)
     val exportErrorMsg = stringResource(R.string.toast_export_error)
     val importErrorMsg = stringResource(R.string.toast_import_error)
@@ -203,7 +221,17 @@ fun SettingsScreen(
                         places = places,
                         people = people,
                         activities = activities,
-                        reminderTimes = reminderTimes
+                        reminderTimes = reminderTimes,
+                        themeMode = themeMode,
+                        languageMode = languageMode,
+                        accentPalette = accentPalette,
+                        customAccentArgb = customAccentArgb,
+                        hapticsEnabled = hapticsEnabled,
+                        remindersEnabled = remindersEnabled,
+                        streakAlertsEnabled = streakAlertsEnabled,
+                        weeklyBackupAlertsEnabled = weeklyBackupAlertsEnabled,
+                        autoBackupEnabled = autoBackupEnabled,
+                        streakGoalDays = prefs.streakGoalDays
                     )
                 }
                 onShowMessage(if (ok) exportedMsg else exportErrorMsg)
@@ -231,9 +259,36 @@ fun SettingsScreen(
             coroutineScope.launch {
                 val imported = readBackupPayloadFromUri(context, it)
                 if (imported != null && imported.hasAnyData()) {
+                    imported.remindersEnabled?.let { enabled ->
+                        remindersEnabled = enabled
+                        prefs.remindersEnabled = enabled
+                    }
+                    imported.streakAlertsEnabled?.let { enabled ->
+                        streakAlertsEnabled = enabled
+                        prefs.streakAlertsEnabled = enabled
+                    }
+                    imported.weeklyBackupAlertsEnabled?.let { enabled ->
+                        weeklyBackupAlertsEnabled = enabled
+                        prefs.weeklyBackupAlertsEnabled = enabled
+                    }
+                    imported.autoBackupEnabled?.let { enabled ->
+                        autoBackupEnabled = enabled
+                        prefs.autoBackupEnabled = enabled
+                        if (enabled) {
+                            AutoBackupManager.scheduleDailyCheck(context)
+                            NotificationScheduler.cancelWeeklyBackupReminder(context)
+                        } else {
+                            AutoBackupManager.cancelDailyCheck(context)
+                            if (weeklyBackupAlertsEnabled && remindersEnabled) {
+                                NotificationScheduler.scheduleWeeklyBackupReminder(context)
+                            }
+                        }
+                    }
                     if (imported.reminderTimes.isNotEmpty()) {
                         reminderTimes = imported.reminderTimes.distinct().sorted()
                         prefs.reminderTimes = reminderTimes
+                    }
+                    if (imported.reminderTimes.isNotEmpty() || imported.remindersEnabled != null) {
                         NotificationScheduler.rescheduleAll(context, reminderTimes, remindersEnabled)
                     }
                     onImportBackup(imported)
@@ -299,6 +354,55 @@ fun SettingsScreen(
                             label = { Text(stringResource(labelRes)) }
                         )
                     }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                AccentColorCarousel(
+                    themeMode = themeMode,
+                    accentPalette = accentPalette,
+                    hapticsEnabled = hapticsEnabled,
+                    onAccentPaletteChange = onAccentPaletteChange,
+                    customAccentArgb = customAccentArgb,
+                    onCustomAccentApply = onCustomAccentChange
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.haptics_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.haptics_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            onHapticsEnabledChange(enabled)
+                            if (enabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        modifier = Modifier.testTag("haptics_switch")
+                    )
                 }
             }
         }
@@ -384,10 +488,13 @@ fun SettingsScreen(
                                         prefs.reminderTimes = updated
                                         NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
                                     },
-                                    enabled = remindersEnabled,
-                                    modifier = Modifier.size(18.dp)
+                                    enabled = remindersEnabled
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.remove_item_desc, time),
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         )
@@ -575,6 +682,72 @@ fun SettingsScreen(
             }
         }
 
+        // 2b. Privacy PIN Lock (optional, OFF by default)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.pin_lock_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.pin_lock_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.pin_lock_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = pinLockEnabled,
+                        onCheckedChange = { enable ->
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            pinDialogMode = if (enable) {
+                                PinDialogMode.SETUP
+                            } else {
+                                PinDialogMode.VERIFY_TO_DISABLE
+                            }
+                        },
+                        modifier = Modifier.testTag("pin_lock_switch")
+                    )
+                }
+            }
+        }
+
         // 3. Data Management
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -715,7 +888,7 @@ fun SettingsScreen(
                         if (lastAutoBackupMillis > 0L) {
                             Instant.ofEpochMilli(lastAutoBackupMillis)
                                 .atZone(ZoneId.systemDefault())
-                                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                                .format(AUTO_BACKUP_TIMESTAMP_FORMATTER)
                         } else {
                             null
                         }
@@ -849,12 +1022,7 @@ fun SettingsScreen(
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.app_icon),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(56.dp)
-                )
+                MoodTrackAppIcon(size = 56.dp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.app_name),
@@ -974,6 +1142,28 @@ fun SettingsScreen(
         OfflineUpdateInfoDialog(
             appVersionName = appVersionName,
             onDismiss = { showUpdateDialog = false }
+        )
+    }
+
+    val activePinDialogMode = pinDialogMode
+    if (activePinDialogMode != null) {
+        PinCodeDialog(
+            mode = activePinDialogMode,
+            hapticsEnabled = hapticsEnabled,
+            verifyPin = { prefs.verifyPinCode(it) },
+            onPinCreated = { pin ->
+                prefs.setPinCode(pin)
+                pinLockEnabled = true
+                pinDialogMode = null
+                onShowMessage(pinEnabledMsg)
+            },
+            onVerifiedDisable = {
+                prefs.clearPinCode()
+                pinLockEnabled = false
+                pinDialogMode = null
+                onShowMessage(pinDisabledMsg)
+            },
+            onDismiss = { pinDialogMode = null }
         )
     }
 }

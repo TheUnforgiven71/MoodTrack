@@ -9,6 +9,8 @@ import java.util.Locale
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+private val PREDICTION_DATE_LABEL_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
+
 enum class PredictionConfidence {
     LOW,
     MEDIUM,
@@ -185,7 +187,7 @@ object MoodPredictionEngine {
             }
 
         val locale = if (isFrench) Locale.FRENCH else Locale.ENGLISH
-        val dateLabelFormatter = DateTimeFormatter.ofPattern("dd/MM")
+        val dateLabelFormatter = PREDICTION_DATE_LABEL_FORMATTER
         val isoFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
         // Group entries by DayOfWeek index (0 = Mon .. 6 = Sun)

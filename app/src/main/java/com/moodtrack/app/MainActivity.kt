@@ -13,7 +13,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,16 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.moodtrack.app.data.PreferencesManager
+import com.moodtrack.app.ui.LauncherIconManager
 import com.moodtrack.app.ui.MoodTrackRootNavigation
 import com.moodtrack.app.ui.MoodTrackTab
+import com.moodtrack.app.ui.components.MoodTrackAppIcon
+import com.moodtrack.app.ui.components.settings.PinLockOverlay
 import com.moodtrack.app.ui.theme.MoodTrackTheme
 import kotlinx.coroutines.delay
 
@@ -80,11 +80,16 @@ class MainActivity : AppCompatActivity() {
 
         requestedTabState.value = resolveInitialTab(intent)
         val prefs = PreferencesManager(this)
+        LauncherIconManager.syncLauncherIcon(this, prefs.accentPalette, prefs.customAccentArgb)
         val moodTrackApp = application as MoodTrackApp
 
         setContent {
             var themeMode by remember { mutableStateOf(prefs.themeMode) }
             var languageMode by remember { mutableStateOf(prefs.languageMode) }
+            var accentPalette by remember { mutableStateOf(prefs.accentPalette) }
+            var customAccentArgb by remember { mutableIntStateOf(prefs.customAccentArgb) }
+            var hapticsEnabled by remember { mutableStateOf(prefs.hapticsEnabled) }
+            var isPinUnlocked by rememberSaveable { mutableStateOf(!prefs.isPinLockEnabled) }
             val initialTab by requestedTabState
             val tabRequestKey by tabRequestKeyState
             val isDatabaseReady by moodTrackApp.isDatabaseReady.collectAsState()
@@ -97,7 +102,11 @@ class MainActivity : AppCompatActivity() {
 
             val showSplash = !(isDatabaseReady && minSplashElapsed)
 
-            MoodTrackTheme(themeMode = themeMode) {
+            MoodTrackTheme(
+                themeMode = themeMode,
+                accentPalette = accentPalette,
+                customAccentArgb = customAccentArgb
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -111,6 +120,42 @@ class MainActivity : AppCompatActivity() {
                                 prefs.themeMode = newMode
                                 themeMode = newMode
                             },
+                            accentPalette = accentPalette,
+                            onAccentPaletteChange = { newAccent ->
+                                prefs.accentPalette = newAccent
+                                accentPalette = newAccent
+                                LauncherIconManager.syncLauncherIcon(this@MainActivity, newAccent, customAccentArgb)
+                            },
+                            customAccentArgb = customAccentArgb,
+                            onCustomAccentChange = { newArgb ->
+                                prefs.customAccentArgb = newArgb
+                                prefs.accentPalette = PreferencesManager.ACCENT_CUSTOM
+                                customAccentArgb = newArgb
+                                accentPalette = PreferencesManager.ACCENT_CUSTOM
+                                LauncherIconManager.syncLauncherIcon(
+                                    this@MainActivity,
+                                    PreferencesManager.ACCENT_CUSTOM,
+                                    newArgb
+                                )
+                            },
+                            onRestoreAccent = { restoredPalette, restoredCustomArgb ->
+                                val nextCustom = restoredCustomArgb ?: customAccentArgb
+                                val nextPalette = restoredPalette ?: accentPalette
+                                prefs.customAccentArgb = nextCustom
+                                prefs.accentPalette = nextPalette
+                                customAccentArgb = nextCustom
+                                accentPalette = nextPalette
+                                LauncherIconManager.syncLauncherIcon(
+                                    this@MainActivity,
+                                    nextPalette,
+                                    nextCustom
+                                )
+                            },
+                            hapticsEnabled = hapticsEnabled,
+                            onHapticsEnabledChange = { enabled ->
+                                prefs.hapticsEnabled = enabled
+                                hapticsEnabled = enabled
+                            },
                             languageMode = languageMode,
                             onLanguageModeChange = { newLang ->
                                 prefs.languageMode = newLang
@@ -122,6 +167,14 @@ class MainActivity : AppCompatActivity() {
                                 prefs.resetDefaults()
                                 themeMode = prefs.themeMode
                                 languageMode = prefs.languageMode
+                                accentPalette = prefs.accentPalette
+                                customAccentArgb = prefs.customAccentArgb
+                                hapticsEnabled = prefs.hapticsEnabled
+                                LauncherIconManager.syncLauncherIcon(
+                                    this@MainActivity,
+                                    prefs.accentPalette,
+                                    prefs.customAccentArgb
+                                )
                                 MoodTrackApp.applyLocalePreference(prefs.languageMode)
                                 MoodTrackApp.createNotificationChannels(this@MainActivity)
                             },
@@ -129,6 +182,14 @@ class MainActivity : AppCompatActivity() {
                             tabRequestKey = tabRequestKey,
                             isSplashVisible = showSplash
                         )
+
+                        if (!showSplash && prefs.isPinLockEnabled && !isPinUnlocked) {
+                            PinLockOverlay(
+                                hapticsEnabled = hapticsEnabled,
+                                verifyPin = { prefs.verifyPinCode(it) },
+                                onUnlocked = { isPinUnlocked = true }
+                            )
+                        }
 
                         AnimatedVisibility(
                             visible = showSplash,
@@ -156,12 +217,7 @@ private fun MoodTrackSplashOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.app_icon),
-                contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(96.dp)
-            )
+            MoodTrackAppIcon(size = 96.dp)
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.app_name),
