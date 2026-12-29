@@ -2,6 +2,29 @@
 
 All notable changes to **MoodTrack (Android)** are documented in this file.
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- **System (Material You) Adaptive Launcher Icon**: Added a dedicated `.LauncherSystem` adaptive icon variant using `@android:color/system_accent1_100` on Android 12+ (with a Violet fallback on older versions), so all **16/16** palette options (System + 15 presets) now have a matching launcher icon.
+
+### Fixed & Optimized
+- **Background-Deferred Launcher Icon Switching**: Deferred `PackageManager` launcher alias updates until `MainActivity.onStop()` (excluding configuration changes) so picking a new accent color updates the theme and in-app icon instantly without closing the app.
+- **Centered Settings Customization Chips**: Replaced misaligned `AssistChip` + `IconButton` combos for reminder times, moods, places, people, and activities with a unified `RemovableSettingChip` component (`48.dp` min height) centering icons/emojis, labels, and delete buttons vertically.
+- **Release Cleanup & Optimization**: Removed an unused `IconButton` import in `SettingsScreen.kt`, hoisted FR/EN `DateTimeFormatter` constants in `MonthlySummaryCard.kt`, updated `metadata.json` to `v1.6.0`, and bumped `versionCode` to `16` and `versionName` to `1.6.0`.
+
+## [1.5.0] - 2026-12-28
+
+### Added
+- **Custom Colors & Adaptive Launcher Icons**: Added an Android-style tri-tone color carousel with **System** (Material You, Android 12+), **15 preset palettes** including **Lavender, Sky, Mint, Peach, and Magenta** (Violet remains the default), and a **pencil button** opening a custom color picker (hue and saturation sliders) with live tri-tone and icon preview.
+- **Monthly Recap & Offline Sharing**: Added a dedicated **Monthly Summary** tab in *Stats* featuring the **top 3 moments**, plus offline sharing for both weekly and monthly summaries.
+- **Enhanced Statistics & Streak Goals**: Added period-over-period comparison badge, enriched 7-day summary, and a configurable streak goal that automatically advances to the next milestone when reached (header badge shows only the day count).
+- **Improved History**: Added entry editing and deletion with confirmation and *Undo*, search and advanced filters, direct navigation from *Stats* and *Calendar* to filtered *History*, and reordered tabs: **Day · Month · All · Filters** (*Day* by default).
+- **Privacy & Feel**: Added an optional 4-digit **PIN lock** (off by default, stored as a salted SHA-256 hash) and a dedicated **haptics** toggle.
+
+### Changed
+- **Complete Backup & Restore**: JSON backups now include all app preferences (theme, accent palette and custom shade, haptics, language, streak goal, and reminders), excluding the PIN code.
+- **Release Metadata & Optimization**: Audited unused strings/resources, removed unused imports, hoisted `DateTimeFormatter` instances, consolidated launcher icon syncing during backup restores, and bumped `versionCode` to `15` and `versionName` to `1.5.0`.
+
 ## [1.4.0] - 2026-12-15
 
 ### Added
