@@ -10,6 +10,7 @@ import kotlin.math.abs
 object LauncherIconManager {
 
     private val aliasSuffixByPalette = linkedMapOf(
+        PreferencesManager.ACCENT_SYSTEM to ".LauncherSystem",
         PreferencesManager.ACCENT_VIOLET to ".LauncherViolet",
         PreferencesManager.ACCENT_LAVENDER to ".LauncherLavender",
         PreferencesManager.ACCENT_INDIGO to ".LauncherIndigo",

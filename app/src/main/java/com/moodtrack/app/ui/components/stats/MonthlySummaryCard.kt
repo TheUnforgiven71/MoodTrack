@@ -83,6 +83,9 @@ data class MonthlySummaryData(
     val topContexts: List<String>
 )
 
+private val MONTHLY_DATE_FORMATTER_FR: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
+private val MONTHLY_DATE_FORMATTER_EN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MonthlySummaryCard(
@@ -102,7 +105,7 @@ fun MonthlySummaryCard(
     val isCurrentMonth = displayedMonth == currentMonth
 
     val moodEmojiByScore = remember(moods) { moods.associate { it.score to it.emoji } }
-    val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
+    val dateFormatter = if (isFrench) MONTHLY_DATE_FORMATTER_FR else MONTHLY_DATE_FORMATTER_EN
 
     val data = remember(entries, moodEmojiByScore, displayedMonth, locale, zone) {
         val parsed = entries.mapNotNull { entry ->

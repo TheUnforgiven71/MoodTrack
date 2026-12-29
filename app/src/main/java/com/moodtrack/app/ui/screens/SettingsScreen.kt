@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +43,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
@@ -99,6 +96,7 @@ import com.moodtrack.app.ui.components.settings.OpenBackupDocumentContract
 import com.moodtrack.app.ui.components.settings.PinCodeDialog
 import com.moodtrack.app.ui.components.settings.PinDialogMode
 import com.moodtrack.app.ui.components.settings.ReminderTimePickerDialog
+import com.moodtrack.app.ui.components.settings.RemovableSettingChip
 import com.moodtrack.app.ui.components.settings.ResetDataConfirmationDialog
 import com.moodtrack.app.ui.components.settings.hasAnyData
 import com.moodtrack.app.ui.components.settings.readBackupPayloadFromUri
@@ -466,36 +464,26 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     reminderTimes.forEach { time ->
-                        AssistChip(
-                            onClick = { },
+                        RemovableSettingChip(
+                            label = time,
                             enabled = remindersEnabled,
-                            leadingIcon = {
+                            leadingContent = {
                                 Icon(
                                     imageVector = Icons.Default.AccessTime,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(time) },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        val updated = reminderTimes.filterNot { it == time }
-                                        reminderTimes = updated
-                                        prefs.reminderTimes = updated
-                                        NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
-                                    },
-                                    enabled = remindersEnabled
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.remove_item_desc, time),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                            removeContentDescription = stringResource(R.string.remove_item_desc, time),
+                            onRemove = {
+                                val updated = reminderTimes.filterNot { it == time }
+                                reminderTimes = updated
+                                prefs.reminderTimes = updated
+                                NotificationScheduler.rescheduleAll(context, updated, remindersEnabled)
                             }
                         )
                     }

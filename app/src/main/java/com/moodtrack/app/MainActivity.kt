@@ -58,6 +58,8 @@ class MainActivity : AppCompatActivity() {
 
     private var requestedTabState = mutableStateOf(MoodTrackTab.ENTRY)
     private var tabRequestKeyState = mutableIntStateOf(0)
+    private var pendingIconSync = false
+    private lateinit var appPrefs: PreferencesManager
 
     private fun resolveInitialTab(intent: Intent?): MoodTrackTab {
         return if (intent?.action == "com.moodtrack.app.ACTION_OPEN_BACKUP_SETTINGS") {
@@ -80,7 +82,9 @@ class MainActivity : AppCompatActivity() {
 
         requestedTabState.value = resolveInitialTab(intent)
         val prefs = PreferencesManager(this)
-        LauncherIconManager.syncLauncherIcon(this, prefs.accentPalette, prefs.customAccentArgb)
+        appPrefs = prefs
+        // Defer launcher alias switching until backgrounding so Android/launchers don't close the active task.
+        pendingIconSync = true
         val moodTrackApp = application as MoodTrackApp
 
         setContent {
@@ -124,7 +128,7 @@ class MainActivity : AppCompatActivity() {
                             onAccentPaletteChange = { newAccent ->
                                 prefs.accentPalette = newAccent
                                 accentPalette = newAccent
-                                LauncherIconManager.syncLauncherIcon(this@MainActivity, newAccent, customAccentArgb)
+                                pendingIconSync = true
                             },
                             customAccentArgb = customAccentArgb,
                             onCustomAccentChange = { newArgb ->
@@ -132,11 +136,7 @@ class MainActivity : AppCompatActivity() {
                                 prefs.accentPalette = PreferencesManager.ACCENT_CUSTOM
                                 customAccentArgb = newArgb
                                 accentPalette = PreferencesManager.ACCENT_CUSTOM
-                                LauncherIconManager.syncLauncherIcon(
-                                    this@MainActivity,
-                                    PreferencesManager.ACCENT_CUSTOM,
-                                    newArgb
-                                )
+                                pendingIconSync = true
                             },
                             onRestoreAccent = { restoredPalette, restoredCustomArgb ->
                                 val nextCustom = restoredCustomArgb ?: customAccentArgb
@@ -145,11 +145,7 @@ class MainActivity : AppCompatActivity() {
                                 prefs.accentPalette = nextPalette
                                 customAccentArgb = nextCustom
                                 accentPalette = nextPalette
-                                LauncherIconManager.syncLauncherIcon(
-                                    this@MainActivity,
-                                    nextPalette,
-                                    nextCustom
-                                )
+                                pendingIconSync = true
                             },
                             hapticsEnabled = hapticsEnabled,
                             onHapticsEnabledChange = { enabled ->
@@ -170,11 +166,7 @@ class MainActivity : AppCompatActivity() {
                                 accentPalette = prefs.accentPalette
                                 customAccentArgb = prefs.customAccentArgb
                                 hapticsEnabled = prefs.hapticsEnabled
-                                LauncherIconManager.syncLauncherIcon(
-                                    this@MainActivity,
-                                    prefs.accentPalette,
-                                    prefs.customAccentArgb
-                                )
+                                pendingIconSync = true
                                 MoodTrackApp.applyLocalePreference(prefs.languageMode)
                                 MoodTrackApp.createNotificationChannels(this@MainActivity)
                             },
@@ -200,6 +192,18 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (pendingIconSync && !isChangingConfigurations) {
+            pendingIconSync = false
+            LauncherIconManager.syncLauncherIcon(
+                this,
+                appPrefs.accentPalette,
+                appPrefs.customAccentArgb
+            )
         }
     }
 }
